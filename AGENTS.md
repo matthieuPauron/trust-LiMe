@@ -175,6 +175,14 @@ Reuse kernel base classes rather than reimplementing; recipe in
 `trust-include` references. Read `docs/content/dev_corner/kernel_reuse.md` before extending;
 append new findings there.
 
+**Never edit the kernel checkout in place.** All trust-LiMe kernel
+modifications live as a numbered `git am` series in `src/patch/` (base tag
+`v1.9.8`; see `src/patch/MANIFEST.md` for what each patch is for and which
+module feature needs it). Apply with
+`.opencode/scripts/apply-kernel-patches.sh --check/--apply/--verify`; upgrade
+a kernel release by rebasing the series onto the new tag. Full workflow:
+`docs/content/dev_corner/kernel_patches.md`.
+
 ## Codebase navigation (TRUST / TRIOCFD)
 
 Symbol lookup in `../trust-code` and `~/Development/triocfd-code` (src/ only):
