@@ -109,7 +109,12 @@ everything.)
 
 Steps, from the module repo root with the TRUST env sourced
 (`bash .opencode/scripts/with-trust-env.sh ...` or sourcing the four env files,
-see the `trust-lime-env` skill):
+see the `trust-lime-env` skill). **Pin the compiler explicitly** with
+`CC=/usr/bin/gcc CXX=/usr/bin/g++`: the automatic pin lives on the unmerged
+branch `ai-factory/host-toolchain-guard` (`e0a0d42`), so a checkout on `main`
+still resolves `/usr/bin/c++` to clang 18 and dies linking `-lstdc++` — with
+sanitizer flags involved, that failure arrives at link time on a multi-GB
+archive and looks like a toolchain mystery rather than a compiler selection.
 
 1. Confirm `Cmake.custom` exists at `$TRUST_ROOT/env/Cmake.custom` (it does in
    `~/Development/trust-code`; recreate from the block above elsewhere). It must
