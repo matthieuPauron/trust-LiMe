@@ -21,4 +21,6 @@ bash .opencode/scripts/with-trust-env.sh <command>
 ```
 
 For host detection, sanitizers and the syntax-check loop, see `AGENTS.md` and
-the `trust-lime-coding` / `trust-lime-env` skills.
+the `trust-lime-coding` / `trust-lime-env` skills. For the full ASan/UBSan
+recipe (verified `custom`-mode setup, guard conditions, what to look for), see
+@ref TrustLiMe_dc_sanitizers "the sanitizer run-book".
