@@ -122,15 +122,19 @@ outside 20:00–08:00 and below ~6 GB free RAM; **never set
 
 ### Known build-performance findings
 
-- **ccache ships with TRUST but no build has ever used it.** TRUST bundles
-  ccache 4.8.2 at `$TRUST_ROOT/exec/ccache/bin/ccache` with `g++`/`gcc`
-  wrapper scripts in `exec/ccache/` (cache dir `~/.cache/ccache`, 5 GiB
-  limit), yet its stats read `Cacheable calls: 0 / 288`, `Hits: 0`: the
-  wrapper dir is simply not on `PATH` for the baltik build. This is a
-  **finding, not a change** — wiring it into `with-trust-env.sh` is AI
-  Factory's decision, and a worker (item 9, Phase B of
-  @ref TrustLiMe_next "the backlog") is measuring the real win. Until that
-  lands, agents must not add ccache steps to builds.
+- **ccache: why the module build got no benefit from it.** TRUST ships ccache
+  4.8.2 with `g++`/`gcc` wrapper scripts under `$TRUST_ROOT/exec/ccache`, but
+  that directory was never on `PATH` for the baltik build, so module compiles
+  bypassed ccache entirely. Separately, the cache directory the environment
+  used lived under `/tmp`, so its practical cost was **a cold cache after
+  every reboot** (the idle default cache under `~/.cache` is what shows the
+  all-zero stats). The fix — putting the wrapper dir on `PATH` and keeping the
+  cache durable — lives in `.opencode/scripts/with-trust-env.sh`, which is
+  **owned by AI Factory**; its internals are not a repo rule and are not
+  documented here. No speedup figure is claimed: the measurement is what
+  item 9 (Phase B) of @ref TrustLiMe_next "the backlog" is running. Agents
+  must not add their own ccache steps to builds, scripts or `project.cfg` —
+  caching is handled (or not) by that one script.
 
 ### Morning digest (posted in LiMeBOT chat before 07:00)
 
