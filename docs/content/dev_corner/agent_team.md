@@ -12,7 +12,7 @@ wrappers that point here.
 | Role | Definition | Mode | Model | May | Must not |
 |---|---|---|---|---|---|
 | planner | `.opencode/agents/planner.md` | primary | `opencode-go/kimi-k3.2-flash` | edit docs/state; reconcile backlog; emit task cards | build, commit, implement |
-| worker | `.opencode/agents/worker.md` | primary | `opencode-go/qwen3.8-flash` | edit/build/test/commit on its task branch | push, merge, rebase, edit `NEXT.md` |
+| worker | `.opencode/agents/worker.md` | primary | `opencode-go/hy4-flash` | edit/build/test/commit on its task branch | push, merge, rebase, edit `NEXT.md` |
 | critic | `.opencode/agents/critic.md` | all | `opencode-go/deepseek-v4.1-flash-fast` | read diff, run read-only checks, triage | edit anything, commit, merge |
 | surveyor | `.opencode/agents/surveyor.md` | subagent | see file | read-only code/symbol investigation | edit anything |
 
