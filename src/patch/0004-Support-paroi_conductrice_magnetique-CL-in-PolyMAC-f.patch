@@ -1,0 +1,96 @@
+From 55f3d2b1c3190574b8c17c9aae134f052a717a87 Mon Sep 17 00:00:00 2001
+From: Matthieu Pauron - Dell Precision <matthieu.pauron.pro@gmail.com>
+Date: Sun, 25 Oct 2026 09:18:36 +0100
+Subject: [PATCH 4/4] Support paroi_conductrice_magnetique CL in PolyMAC face
+ operators (init_fcl + imposer_cond_lim)
+
+---
+ src/Kernel/Champs_dis/Champ_Inc_P0_base.cpp   |  2 ++
+ src/Kernel/Framework/Champ_Face_base.cpp      |  4 ++-
+ .../Geometrie/Domaine_Cl_PolyMAC_family.cpp   | 32 ++++++++++++++++++-
+ 3 files changed, 36 insertions(+), 2 deletions(-)
+
+diff --git a/src/Kernel/Champs_dis/Champ_Inc_P0_base.cpp b/src/Kernel/Champs_dis/Champ_Inc_P0_base.cpp
+index 456224a227..5ef9a5d24d 100644
+--- a/src/Kernel/Champs_dis/Champ_Inc_P0_base.cpp
++++ b/src/Kernel/Champs_dis/Champ_Inc_P0_base.cpp
+@@ -97,6 +97,8 @@ void Champ_Inc_P0_base::init_fcl() const
+                 + 6 * sub_type(Dirichlet, cls[n].valeur())          + 7 * sub_type(Dirichlet_homogene, cls[n].valeur());
+       if (cls[n]->que_suis_je().debute_par("Paroi_Echange_contact"))
+         idx = 3;
++      if (idx == 0 && cls[n]->que_suis_je() == "paroi_conductrice_magnetique")
++        idx = 7; // homogeneous Dirichlet
+       if (!idx)
+         {
+           Cerr << "Champ_Inc_P0_base : CL non codee rencontree! " << cls[n]->que_suis_je() << finl;
+diff --git a/src/Kernel/Framework/Champ_Face_base.cpp b/src/Kernel/Framework/Champ_Face_base.cpp
+index 1f97046af8..075cc477ae 100644
+--- a/src/Kernel/Framework/Champ_Face_base.cpp
++++ b/src/Kernel/Framework/Champ_Face_base.cpp
+@@ -1,5 +1,5 @@
+ /****************************************************************************
+-* Copyright (c) 2024, CEA
++* Copyright (c) 2026, CEA
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+@@ -45,6 +45,8 @@ void Champ_Face_base::init_fcl() const
+                 + 3 * sub_type(Dirichlet, cls[n].valeur()) + 3 * sub_type(Neumann_homogene, cls[n].valeur())
+                 + 4 * sub_type(Dirichlet_homogene, cls[n].valeur())
+                 + 5 * sub_type(Periodique, cls[n].valeur());
++      if (!idx && cls[n].valeur().que_suis_je() == "paroi_conductrice_magnetique")
++        idx = 4; // homogeneous Dirichlet: tangential components clamped to 0
+       if (!idx)
+         {
+           Cerr << "Champ_Face_base : CL non codee rencontree!" << finl;
+diff --git a/src/PolyMAC_family/Geometrie/Domaine_Cl_PolyMAC_family.cpp b/src/PolyMAC_family/Geometrie/Domaine_Cl_PolyMAC_family.cpp
+index 79ec323bf0..821fcb6866 100644
+--- a/src/PolyMAC_family/Geometrie/Domaine_Cl_PolyMAC_family.cpp
++++ b/src/PolyMAC_family/Geometrie/Domaine_Cl_PolyMAC_family.cpp
+@@ -1,5 +1,5 @@
+ /****************************************************************************
+-* Copyright (c) 2024, CEA
++* Copyright (c) 2026, CEA
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+@@ -133,6 +133,36 @@ void Domaine_Cl_PolyMAC_family::imposer_cond_lim(Champ_Inc_base& ch, double temp
+                 for (n = 0; n < N; n++)
+                   ch_tab(num_face, n) = 0;
+             }
++          else if (la_cl.que_suis_je() == "paroi_conductrice_magnetique")
++            {
++              const Front_VF& le_bord = ref_cast(Front_VF, la_cl.frontiere_dis());
++              ndeb = le_bord.num_premiere_face();
++              nfin = ndeb + le_bord.nb_faces();
++              for (num_face = ndeb; num_face < nfin; num_face++)
++                {
++                  // Tangential components clamped to 0; normal component left
++                  // untouched (Neumann / extrapolation).
++                  int normal_idx = -1;
++                  if (N == dimension)
++                    {
++                      int idxn = 0;
++                      double best = std::fabs(mon_dom_VF.face_normales(num_face, 0));
++                      for (int d = 1; d < dimension; d++)
++                        {
++                          const double v = std::fabs(mon_dom_VF.face_normales(num_face, d));
++                          if (v > best)
++                            {
++                              best = v;
++                              idxn = d;
++                            }
++                        }
++                      normal_idx = idxn;
++                    }
++                  for (n = 0; n < N; n++)
++                    if (normal_idx < 0 || n != normal_idx)
++                      ch_tab(num_face, n) = 0;
++                }
++            }
+         }
+       modif_perio_fait_ = 1;
+     }
+-- 
+2.43.0
+
