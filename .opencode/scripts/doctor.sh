@@ -32,6 +32,15 @@ fi
 
 [ -f "$REPO/full_env_trust_LiMe.sh" ] && say "env scripts" "[ok]" || say "env scripts" "[!! full_env_trust_LiMe.sh missing]"
 
+cxx=$(readlink -f /usr/bin/c++ 2>/dev/null || true)
+gxx=$(readlink -f /usr/bin/g++ 2>/dev/null || true)
+if [ -n "$cxx" ] && [ "$cxx" = "$gxx" ]; then
+    say "compiler default" "[ok] c++ → $(basename "$cxx")"
+else
+    printf '%-28s %s\n' "compiler default" \
+        "[warn] c++ → $(basename "${cxx:-?}") vs g++ → $(basename "${gxx:-?}"); with-trust-env pins GCC"
+fi
+
 # inventory churn: agents/commands/skills vs committed lock (catalogs churn!)
 lock="$REPO/.opencode/inventory.lock"
 inv() {
