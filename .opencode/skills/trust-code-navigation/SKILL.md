@@ -82,3 +82,12 @@ version-controlled, so re-run after a fresh clone.
 - If `find-symbol.sh` reports "index missing" or "STALE".
 - Indexes are gitignored, so each checkout builds its own (run once per
   machine/worktree).
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`.

@@ -35,6 +35,7 @@ metadata:
 - The `.sauv` filename follows the pre-run case name: `<pre_case_name>_pb.sauv`. The restart case's `$sauv` placeholder must point to `./pre_run/<pre_case_name>_pb.sauv` (not the restart case name).
 - TRUST restart is **not bit-exact** for k/ε fields: a ~1e-3 relative error appears in the first post-restart step and does not accumulate (observed: k_b 4.8e-4, ε_b 1.3e-4 at t_final after a 0→0.25→0.5 split). Uniform fields (B=1) are exact. Set assertions to 1e-2, not 1e-6, and document the residual.
 - All unknowns related to the magnetic equations (`k_b`, `epsilon_b`, `magnetic_field`) are saved/restored; the magnetic field (uniform) matches to machine precision.
+- **TRUST restart via `Champ_fonc_reprise` (long runs):** for computations exceeding the process-manager time limit (~2-3 min), split into chunks and restart. Use `Champ_fonc_reprise binaire <file> pb <field> last_time` in initial conditions for both `vitesse` and `magnetic_field`. The `.sauv` file naming for **parallel** runs: TRUST looks for `<case>_pb_<name>_<proc>.sauv` (base name + processor suffix). The original `.sauv` files are named `<case>_pb_<proc>.sauv` (one per processor) — rename/copy them to `<new_case>_pb_<name>_<proc>.sauv` before running. Set `tinit` to the last saved time and `tmax` to the next chunk end. LATA output from each chunk covers its own time range; combine by copying `.SOM.dom.<t>` files into one directory.
 
 ## Creating a 3D twin (standalone forms)
 
@@ -93,10 +94,10 @@ assertions for that scheme.
   relevant documentation page. This is of paramount importance; prefer
   primary sources.
 
-## In-repo Hermes skills
+## In-repo skills
 
-- Project-local Hermes skills live in `./.hermes/skills/` (not `.opencode/skills/`).
-- Gitignore exception required: add `!.hermes/skills/trust*` alongside the existing `.opencode/skills/trust*` rule, otherwise `trust*` ignores them.
+- Skills are single-sourced under `.opencode/skills/<name>/SKILL.md`; the `.hermes/skills/<name>` entries are relative symlinks into it (consolidated 2026-12-27, `skills-consolidate2` branch). Edit the `.opencode` copy, never a duplicate.
+- Gitignore caveat: the `!.opencode/skills/trust*` / `!.hermes/skills/trust*` negations only cover direct children of the skills dirs; `.gitignore`'s `trust*` rule still swallows *nested* `trust*` files there (see `trust-lime-git` — proposed fix awaits owner).
 - Trust the repo once with `hermes skills trust` so the skills load in sessions started inside it.
 
 ## Developing / inertial flow benchmarks
@@ -196,6 +197,9 @@ The in-repo script `share/Validation/Rapports_automatiques/VKS_experiment/VKSLit
 
 ## MED-based forms (unstructured meshes)
 
+- **LATA format for ParaVis:** ParaVis (SALOME's ParaView-based visualizer) ships a LATA reader plugin in this SALOME build. Use `format lata champs binaire dt_post <interval>` with field names (no `elem`/`sommets` qualifier): e.g. `format lata champs binaire dt_post 0.1 { vitesse; magnetic_field; pression }`. LATA is TRUST's native post-processing format — no conversion needed. Output files: `<case>.lata` + per-field `.SOM.dom.<t>` files. This is preferred over LML (VisIt format) for ParaVis workflows.
+- **Concatenating LATA files across restart chunks:** each chunk's `.lata` file only lists its own time steps. To produce a single openable file, (1) copy all `.SOM.dom.<t>` files from every chunk into one directory, renaming to a common prefix; (2) rebuild the `.lata` main file: extract the header (everything before the first `TEMPS`), then generate `TEMPS <t>` + 3 `Champ` lines (VITESSE, MAGNETIC_FIELD, PRESSION) for every time step present in the `.SOM.dom` files; (3) ensure every filename reference in the `.lata` uses the common prefix (global replace of old prefix). The case name on line 2 is cosmetic. Intermediate 0.05 s steps at chunk boundaries are harmless. Verify with `grep '^TEMPS'` that all expected time steps are listed.
+
 When a form uses a `.med` mesh (e.g. VKS cylindrical), the trustutils flow
 copies `src/*` (including the `.med`) into `build/`, but `make_PAR.data` runs
 the decomposition in `build/<level>/` (e.g. `build/coarse/`). The mesh file
@@ -253,9 +257,9 @@ When a validation form needs an unstructured mesh (e.g. spherical/cylindrical VK
 - Boundary-condition fields go on the **next line**, not inline: `inlet frontiere_ouverte_vitesse_imposee` then `Champ_front_Uniforme 2 1. 0.` on the following line. Case matters (`Champ_front_Uniforme`, not `Champ_front_uniforme`).
 - A new form's notebook must be **valid JSON** (`.ipynb`). Build it with `json.dump` rather than hand-writing markdown; run it headless with `jupyter nbconvert --to notebook --execute` after sourcing `env_trust_LiMe.sh`, `env_for_python.sh`, and `venv_trust/bin/activate`.
 - Heavy builds (sanitizer/full-kernel) follow the RAM guard in `AGENTS.md` and `.opencode/scripts/check-heavy-build.sh`.
-- For VEF tetra meshes, `force_lorentz` + `paroi_defilante` impeller BCs diverge (KSP_DIVERGED_NANORINF); use `paroi_fixe` walls or disable the coupling, and keep `dt <= 0.02` for coupled runs.
+- For VEF tetra meshes, `force_lorentz` + `paroi_defilante` impeller BCs diverge (KSP_DIVERGED_NANORINF); use `paroi_fixe` walls or disable the coupling, and keep `dt <= 0.02` for coupled runs. **Update (2026-11-03):** ramping the impeller speed from 0 to full via `Champ_Front_Fonc_txyz` with a `tanh(t/0.1)` profile stabilizes all meshes (coarse/medium/fine) at dt=0.02. See `vks_cyl_ramped.data`. The instantaneous full-speed start is the cause of the divergence; the ramp avoids the initial transient.
 - On VEF meshes, the `operateur_eqn` / `source operateur_eqn` post-processing block (used by `MagneticTurbulence` for CONV/DIFF/SOURCE probes) segfaults at `Solve pb`. Disable post-processing entirely for VEF variants (pass an empty `$post_processing` placeholder) and skip the manufactured-term assertions for that scheme.
-- For VEF coupled (force_lorentz) runs, keep `dt_max <= 0.02`; larger steps (0.05) diverge even on fine meshes.
+- For VEF coupled (force_lorentz) runs, keep `dt_max <= 0.02` without ramp; with the `tanh(t/0.1)` ramp, `dt=0.05` is stable on medium mesh (376 nodes). Larger steps (0.05) still diverge on fine meshes (1477 nodes) without ramp.
 - The nightly backlog job runs each task in its own worktree under `trust-LiMe-worktrees/`; changes are NOT in the main tree. Validate by inspecting the worktree paths in `nightly-backlog-state.json` (`worktrees`), then remove the worktree after merge.
 - When a task directly follows the previous one, the job reuses the same worktree (entry lists `tasks: [title1, title2, ...]`). Validate each task before the worktree is cleared; do not treat the worktree as validated until all tasks in it are validated.
 - A dataset using `$nx`/`$ny`/`$nz` placeholders is a template: the notebook must call `run.addCaseFromTemplate(..., dic={...})`. Calling `run.addCase(".", ...)` leaves the placeholders in the generated `DEC_`/`PAR_` files and fails with `Error converting a string to type int: $nx`.

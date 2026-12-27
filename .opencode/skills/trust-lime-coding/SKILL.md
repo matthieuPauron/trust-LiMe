@@ -122,6 +122,56 @@ works (`make docs` consumes these):
   (Build your Baltik; BALTIK convection–diffusion tutorial)
 - https://cea-trust-platform.readthedocs.io/en/v1.9.8/Dev_CodingGuidelines.html
 
+## Porting a PolyMAC `Champ_Fonc` to VEF
+
+When a `Champ_Fonc_*` derives from `Champ_Fonc_Elem_PolyMAC_CDO` and needs to
+run on a VEF mesh, add a parallel `*_VEF` class rather than generalising the
+original:
+
+1. Derive from `Champ_Fonc_P0_VEF` (include `<Champ_Fonc_P0_VEF.h>`); keep the
+   same `configurer`/`calculer`/`mettre_a_jour` logic. In `configurer`, call
+   `associer_domaine_dis_base(eqn.domaine_dis())` and size values with
+   `fixer_nb_valeurs_nodales(le_dom_VF.valeur().nb_elem())`.
+2. In `mettre_a_jour`, forward to `Champ_Fonc_P0_VEF::mettre_a_jour(tps)` (not
+   the PolyMAC base). In `calculer`, use only `valeurs()`, operand `valeurs()`,
+   and `Objet_U::dimension` — nothing PolyMAC-specific.
+3. Register with `Implemente_instanciable(..., "Champ_Fonc_*_VEF", Champ_Fonc_P0_VEF)`.
+4. The new `.cpp`/`.h` are auto-discovered by the baltik `file(GLOB ...)` in
+   `build/src/CMakeLists.txt`, **but only if they are already present in `build/src/`**.
+   `build/src/` is a separate copy of `src/` (not a symlink): files added to
+   `src/` after the last configure are NOT auto-copied, so `make module_semi_optim`
+   fails with `fatal error: ...h: No such file or directory`. Fix by copying the
+   new files into `build/src/` (or re-running `./configure`), then build.
+   Verify first with `syntax-check.sh`.
+5. Equation-side wiring (instantiating the VEF variant when the discretisation
+   is VEF) is a separate step; the classes alone do not switch behaviour.
+   Select by `sub_type(Domaine_VEF, eqn.domaine_dis())` (include `<Domaine_VEF.h>`):
+   ```cpp
+   if (sub_type(Domaine_VEF, eqn.domaine_dis()))
+     { eddy.typer("Champ_Fonc_*_VEF"); ref_cast(Champ_Fonc_*_VEF, eddy.valeur())...; }
+   else
+     { eddy.typer("Champ_Fonc_*"); ref_cast(Champ_Fonc_*, eddy.valeur())...; }
+   ```
+   Keep the PolyMAC path as the `else` so CPU/PolyMAC behaviour is unchanged.
+6. `make module_semi_optim` re-runs cmake and links `_TRUSTModule_semi_opt.so`
+   into `build/src/exec_semi_opt/`; the top-level `trust-lime_semi_opt` binary
+   timestamp may stay old — check the `.so` mtime, not the binary.
+7. **Pb_Induction on VEF is unsupported.** No TRUST validation case uses
+   `VEFPreP1B` + `Pb_Induction`; attempting it segfaults at `Solve pb`
+   (Kokkos deallocation during `Nom::readOn`). VEF magnetic cases must use
+   `Pb_MHD` / `Pb_MHD_Turbulent` / `Pb_MHD_Thermal` (see
+   `TurbulentDiffusion`, `TemperatureDependentEta`, `VKSTurbulent`). A VEF
+   port therefore needs a `Pb_MHD*`-based case, not a `Pb_Induction` one.
+
 ## Project-local references
 
 - `references/trust-project-access.md` — efficient access to the TRUST project: syntax‑check loop, module‑only builds, targeted unit‑test suffixes, and symbol lookup without full‑tree indexing.
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`.

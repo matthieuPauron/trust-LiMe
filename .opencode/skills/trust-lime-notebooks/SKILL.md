@@ -18,8 +18,9 @@ The notebook layout follows the official TRUST 1.9.8 pipeline:
 ## Validation-case formatting rules (hard requirements)
 
 Four rules, R1–R3 enforced mechanically by
-`.opencode/scripts/check-validation.sh` — run it before `/validate` (exit
-0 = clean). R4 is the design rule that governs how notebooks are split:
+`.opencode/scripts/check-validation.sh` — run it before `/validate` or a manual
+validation run (exit 0 = clean). R4 is the design rule that governs how
+notebooks are split:
 
 - **R1 — notebook placement.** Every notebook is a *validation form* and lives
   at the form root, following the official TRUST layout
@@ -64,6 +65,21 @@ Four rules, R1–R3 enforced mechanically by
   assertions independent in the merged notebook. 3D meshes require
   **`Polyedriser dom` right after `Mailler`** (PolyMAC_MPFA needs polyhedra).
   The dimension-specific `MMS_3D` form remains under `MagneticStandalone3D/`.
+
+- **VEF scheme switching via template substitution.** A single `.data` template
+  can target both PolyMAC and VEF by using placeholders for the
+  scheme-dependent blocks:
+  - `$discretization` -> `Polymac_p0` or `VEFPreP1B`
+  - `$mesh_post` -> empty (PolyMAC 2D pave), `Polyedriser dom` (PolyMAC 3D),
+    or `Trianguler dom\nVerifierCoin dom { }` (VEF 2D only; VEF 3D hexa
+    needs no conversion)
+  - `$post_processing` -> the full `Post_processing { ... }` block for PolyMAC,
+    empty for VEF (the `operateur_eqn`/`source operateur_eqn` post-processing
+    block segfaults at `Solve pb` on VEF)
+  The notebook passes the appropriate dict per scheme. Read the post-processing
+  block from a helper file or embed as a triple-quoted string.
+  See `MagneticTurbulence.ipynb` for the working example.
+  The 3D MMS cases are now merged into `MagneticStandalone/MMS/`.
   (The `Case` folder is the ASN 28 category grouping.)
 - **R2 — sequential-only datasets (default).** A `.data` file **must not
   contain any TRUST parallelism machinery**: `Decouper`, `Partitionneur`,
@@ -298,6 +314,21 @@ participates in NR extraction; post_run doesn't).
   syntax.
 - Fast syntax examples for any keyword: `trust -search "<keyword>"`.
 
+### 3D twin pitfalls
+
+- `Polyedriser dom` must come right after `Mailler` (PolyMAC needs polyhedra).
+- All six boundary faces must be defined in both the NS and magnetic blocks.
+- Comment markers: `# BEGIN MESH #` stays closed; `# BEGIN PARTITION` and
+  `# BEGIN SCATTER` must stay **open** (no trailing `#`). Never bulk-close
+  with a global sed — it activates partitioning and can skip the solve.
+- `check-validation.sh` defaults to git-tracked files; use `--all` for new
+  untracked forms.
+- A dataset with `$nx`/`$ny`/`$nz` placeholders is a template: the notebook
+  must use `addCaseFromTemplate(..., dic=...)`, not `addCase(".", ...)`.
+- Read probes with `SonFile(path, None)` (single-arg form unsupported), then
+  `getEntries()`/`getValues()`; evaluate analytics at effective coordinates
+  from the `.son` header.
+
 ## Running a notebook (headless)
 
 Must run in the **TRUST Python environment**, not the OpenCode venv.
@@ -341,10 +372,10 @@ stay untracked.
 jupyter nbconvert --to notebook --execute --output-dir /tmp/opencode/lime_pdf/notebooks <Form>/<Form>.ipynb
 jupyter nbconvert --to pdf --output-dir /tmp/opencode/lime_pdf/pdf <executed>.ipynb
 
-# concatenate into one report at the repo root (the runner visits the four
+# concatenate into one report at the repo root (the runner visits the five
 # categories in order — MagneticStandalone, MagneticStandalone3D,
-# MagneticCoupled, Postraitement_fields — and names each per-form PDF
-# <Category>_<FormName>.pdf)
+# MagneticCoupled, MagneticCoupled3D, Postraitement_fields — and names each
+# per-form PDF <Category>_<FormName>.pdf)
 pdfunite /tmp/opencode/lime_pdf/pdf/*.pdf "$repo/trust-lime_validation.pdf"
 ```
 
@@ -376,7 +407,7 @@ Notebook operations are gated by the RULE harness:
 ```
 
 Unchanged cells must print identically and baseline probes must be reproduced
-exactly. Run the gate before `/validate`.
+exactly. Run the gate before `/validate` (or a manual validation run).
 
 ## Running a single case with `trust` (Run_fiche)
 
@@ -397,3 +428,309 @@ Or `Run_fiche -export_pdf` for a full PDF. Always source the env first (see
 - https://cea-trust-platform.readthedocs.io/en/v1.9.8/UserGuide.html
 - Datafile-from-scratch and Validation-form tutorials:
   https://cea-trust-platform.readthedocs.io/en/v1.9.8/UserTutorials.html
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`.
+
+## Templating convention (standard practice)
+
+When a value varies across cases in a form (mesh level, tmax, dt, material
+properties, boundary-condition toggles, coupling flags), prefer a **single
+templated `.data` file** using Python `string.Template` placeholders (`$key`)
+over duplicated hardcoded files:
+
+- Template file: `src/<case>.data` (or `src/<case>.tpl.data`) with `$mesh`,
+  `$tmax`, `$dt`, `$mu`, ... placeholders.
+- Notebook: `run.addCaseFromTemplate("<case>.data", "<mesh>", dic={...},
+  nbProcs=..., excluNR=True)`, one call per mesh level / variant, all sharing
+  the same template.
+- Keep the dictionary (`dic`) in one place in the notebook so a parameter
+  change propagates to every case.
+- Reserve separate `.data` files only when the *structure* differs (different
+  equations, different BC types), not when only values differ.
+- Variants that toggle a feature (e.g. coupling on/off, conducting vs
+  insulating walls) may be separate templates when the equation/BC structure
+  differs, but still templated for mesh/material values.
+
+This keeps mesh-convergence scans and feature toggles DRY and makes a
+parameter change a one-line edit.
+
+## Runtime pitfalls
+
+- **Run from the form directory, not `src/`.** `trustutils.run` expects `src/` as a
+  subdirectory of the current working directory (`copySrc()` raises "src subdirectory
+  not found" otherwise). Invoke notebooks/scripts with cwd = the form folder
+  (`.../<FormName>/`), never `.../<FormName>/src/`.
+- **`paroi_defilante` cannot be partitioned.** The sequential (DEC) partition step
+  does not recognize `paroi_defilante` (module BC not registered in that context), so
+  cases with rotating impellers fail at partition. Run them sequentially (`nbProcs=1`,
+  skip `case.partition()`) or partition manually. Fixed-wall (`paroi_fixe`) cases
+  partition normally.
+- **TRUST data-file comments.** Lines beginning with `#` are comments, but comment
+  text containing parentheses, pipes, or `$`-placeholders (e.g. `(coarse|medium|fine)`,
+  `$mesh`) can be mis-parsed or substituted. Keep comment text plain; put templating
+  notes in the notebook or a separate `.md`, not in the `.data` file.
+- **VEF/tetra coupling.** `force_lorentz` on tetra meshes requires `dt <= 0.02`
+  (`dt = 0.05` diverges with `KSP_DIVERGED_NANORINF`). A fine-mesh `tmax = 2.0`
+  run takes ~340 s — schedule as a night task.
+- **Keep artifacts.** Never delete `build/`, logs, or `.med`-derived outputs from VKS
+  experiments; inspect them manually.
+
+## Field dumping / full 3D output (ParaVis)
+
+TRUST dumps full 3D fields via a `Champs` block inside `Postraitement` (sibling of
+`Sondes`, at the `Pb` level). For ParaVis (SALOME's ParaView-based visualizer,
+which ships a LATA V2.1 reader plugin), use **LATA format**:
+
+```
+Postraitement
+{
+    Sondes { ... }
+    format lata champs binaire dt_post 0.1
+    {
+        vitesse
+        magnetic_field
+        pression
+    }
+}
+```
+
+- `dt_post 0.1` dumps every 0.1 s of simulated time (user preference for ParaVis).
+- LATA is TRUST's native post-processing format; no conversion needed.
+- Fields are written as `<case>.lata.<FIELD>.SOM.dom.<time>` (node-centred) plus
+  `<case>.lata` (master index). Open the `.lata` file in ParaVis.
+- LML (`format lml`) is for VisIt, not ParaVis — avoid for this workflow.
+- Field names are the equation variable names (`vitesse`, `magnetic_field`,
+  `pression`); derived MHD fields (`energie_magnetique`, `divergence_magnetique`,
+  etc.) are also available. Do not use `elem`/`sommets` qualifiers in LATA mode.
+- `dt_post` must be a multiple of the solver's output cadence; too-frequent
+  dumping (e.g. every timestep) on fine meshes produces large files.
+
+## Long-running computations (chunking + restart)
+
+When a computation exceeds the process-manager time limit (~2-3 min), split it into chunks and restart from `.sauv` files:
+
+1. **Run chunk 1** (e.g. tmax=40) with adaptive timestep. TRUST saves `PAR_<case>_pb_0000.sauv` and `_0001.sauv` (parallel) at the last adaptive step (e.g. t=40.05, not exactly 40.0).
+2. **Restart chunk 2**: create a restart template that uses `Champ_fonc_reprise binaire $sauv_file pb vitesse last_time` (and `magnetic_field`) instead of uniform initial conditions. Set `tinit` to the `.sauv` time (40.05), `tmax` to the next target.
+3. **.sauv naming for parallel**: TRUST expects `<case>_pb_<name>_<proc>.sauv` (base name + processor suffix). Copy the pre-run `.sauv` files and rename them to match the restart case name with `_0000`/`_0001` suffixes.
+4. **Avoid discontinuities**: the restart chunk's first LATA dump at `t=tinit` is actually the restarted state (from `.sauv` at t=tinit+0.05), not the original computation's value. **Remove the duplicate `t=tinit` files from the restart chunk** before combining — each time step then has a single value.
+5. **Combine LATA files**: rename all files to a common prefix, regenerate the `.lata` index with `TEMPS`/`Champ` entries for every available time step (10 decimal places in filenames), fix the case name in the header, and replace `restart.lata` → `lata` in all references.
+
+**Pitfalls:**
+- `.sauv` saves at the last adaptive timestep, not exactly at `tmax`. Set `tinit` to the `.sauv` time, not `tmax`.
+- `Champ_fonc_reprise` is not bit-exact for velocity (max diff ~1.8e-2 vs original); magnetic field is exact. The discontinuity is avoided by removing duplicate time steps, not by fixing the restart.
+- `facsec 1.0` (fixed timestep) would land exactly on `tmax` but is much slower. Prefer adaptive timestep + skip duplicates.
+
+## Mesh and probe notes
+
+- TRUST's bundled libmed is 2.3.6; meshes generated by SALOME 9.x are MED 3.2.0
+  and crash at `Read_MED` (SIGFPE). Validate meshes with `medconforme` (SALOME) and
+  regenerate in MED 2.x or convert before running. A valid MED file is not
+  necessarily TRUST-readable.
+- Add experimental probes via a `Postraitement { Sondes { ... } }` block using
+  the P1-P5 coordinates from `share/VKS_experiment_data/geometry.json`
+  (Monchaux2009). Reference thresholds (dynamo Rm ~31-43) are in
+  `share/VKS_experiment_data/dynamo_threshold_saturation.json`.
+
+
+## Ramp-up stabilization for rotating impellers (`paroi_defilante`)
+
+When a case uses `paroi_defilante` (rotating impeller walls) with two-way MHD
+coupling (`force_lorentz` + `vitesse_hydraulique`), starting the impellers at
+full speed (e.g. 0.1 rad/s) from rest can trigger `KSP_DIVERGED_NANORINF` on
+fine meshes — even with dt ≤ 0.02. The initial transient (sudden velocity
+jump) destabilizes the pressure solver.
+
+**Fix:** ramp the impeller speed from 0 to full speed using a smooth profile
+in `Champ_Front_Fonc_txyz`:
+
+```
+wall_top  paroi_defilante Champ_Front_Fonc_txyz 3 (-0.1*y)*tanh(t/0.1) (0.1*x)*tanh(t/0.1) 0.
+```
+
+- `tanh(t/0.1)` ramps from 0 to ~1 over ~0.5 s (adjust the time constant to
+  the case's transient scale).
+- `Champ_Front_Fonc_txyz` (time-dependent) is required instead of
+  `Champ_Front_Fonc_xyz`; `paroi_defilante` accepts both.
+- This stabilizes all mesh levels (coarse/medium/fine) at dt=0.02 for the
+  conducting-wall variant. Without the ramp, the conducting case diverges on
+  fine mesh even at dt=0.0025.
+
+**When to use:** any coupled (`force_lorentz`) case with rotating walls
+(`paroi_defilante`) on meshes finer than coarse. For fixed-wall cases
+(`paroi_fixe`), no ramp is needed.
+
+## Mesh generation — MED version compatibility (hard requirement)
+
+TRUST's bundled `libmed` is version **2.3.6**. Meshes exported as MED 3.x
+(SALOME's default `ExportMED(..., 32, ...)`) crash at `Read_MED` with
+`SIGFPE`/`SIGABRT` and are unreadable by TRUST. Always export meshes in a
+MED 2.x format compatible with libmed 2.3.6:
+
+- In SALOME `SMESH`, use `mesh.ExportMED(out_file, overwrite, 23, ...)`
+  (version `23` = MED 2.3), **not** `32` (MED 3.2).
+- Verify readability before committing: run a minimal TRUST case
+  (`Read_MED` + `Solve`) or `trust -partition` on the mesh; a SIGFPE at
+  `Read_MED` means the MED version is too new.
+- `medconforme`/`gmsh` may report the file as valid (they use newer libmed) —
+  that does **not** imply TRUST can read it. Always validate with TRUST itself.
+- If a mesh must be regenerated, keep the same geometry and mesh sizes; only
+  change the ExportMED version argument.
+
+This applies to every `.med` under `share/Validation/.../src/` and
+`share/VKS_experiment_data/`.
+
+
+## Mesh sizes — VKS cylindrical (documented)
+
+| Level | MESH_SIZE | Nodes | Elements |
+|---|---|---|---|
+| coarse | 0.04 | 85 | 143 |
+| medium | 0.02 | 376 | 700 |
+| fine | 0.01 | 1477 | 2852 |
+
+Recorded in `share/VKS_experiment_data/mesh_sizes.json`. Regenerate with
+SALOME `ExportMED(..., 23, ...)` (MED 2.3) and these sizes. Do not change
+sizes without updating the sidecar.
+
+
+## VKS cylindrical probes (P1-P5)
+
+Probe locations from `share/VKS_experiment_data/geometry.json` (Monchaux2009),
+normalized (r/Rc, theta, x/Rc) with R_c=0.206 m:
+
+| Probe | Normalized | Physical (x, y, z) [m] |
+|---|---|---|
+| P1 | (1, pi/2, 0) | (0, 0.206, 0) |
+| P2 | (1, pi/2, 0.53) | (0, 0.206, 0.109) |
+| P3 | (0.25, pi/2, -0.53) | (0, 0.0515, -0.109) |
+| P4 | (0.25, pi/2, 0.53) | (0, 0.0515, 0.109) |
+| P5 | (1, pi, 0) | (-0.206, 0, 0) |
+
+TRUST `Sondes` block syntax (inside `Postraitement`):
+```
+Sondes { sonde_P1 grav magnetic_field Periode 1e-2 Points 1 0. 0.206 0. ... }
+```
+Experimental reference data: `share/VKS_experiment_data/` (dimensionless params,
+dynamo thresholds Rm~31-43, induction low-Rm, geometry). Pointwise probe
+time series are not in the repo; compare via dimensionless thresholds.
+
+
+## MHD coupling syntax (Pb_MHD / Convection_Diffusion_Magnetic_field)
+
+- `force_lorentz` is a **source term** in `Navier_Stokes_standard` and must be
+  written as `sources { force_lorentz { } }` inside that block — never as a
+  bare keyword in `Convection_Diffusion_Magnetic_field`.
+- `vitesse_hydraulique` is a **bare keyword** (no braces) inside
+  `Convection_Diffusion_Magnetic_field`, selecting the solved NS velocity as
+  the transporting velocity.
+- `Postraitement { Sondes { ... } }` is a **sibling of the equation blocks**
+  inside `Read pb { ... }`, never nested inside `Convection_Diffusion_Magnetic_field`.
+- Coupling stability on tetra meshes requires `dt_max <= 0.02`; larger dt
+  diverges (`KSP_DIVERGED_NANORINF`). Fixed-wall cases are stable at dt=0.01
+  on fine meshes; rotating-impeller cases (`paroi_defilante`) diverge on fine
+  mesh even at dt=0.0025 — use coarse/medium meshes or reduce impeller speed.
+
+
+## TRUST data-file comment quirk (hard-won)
+
+- A **leading `#` comment line on line 1** before `dimension 3` can cause
+  TRUST to misparse a later `# BEGIN MESH #` marker as the keyword `BEGIN`
+  ("BEGIN is not a type"). Symptom: `Error triggered at line 6: BEGIN is not
+  a recognized keyword`.
+- Fix: put `dimension 3` on line 1, or remove leading descriptive comments.
+  Descriptive comments are safe after the mesh block or inside equation blocks.
+- This is a TRUST parser quirk, not a syntax error in the comment itself —
+  `# this is a comment` on line 2 works fine.
+
+
+## MHD coupling syntax (TRUST VEF)
+
+- `force_lorentz { }` must be inside a `sources { }` block in
+  `Navier_Stokes_standard`, NOT a bare keyword in
+  `Convection_Diffusion_Magnetic_field`.
+- `vitesse_hydraulique` is a standalone keyword (no braces) in the magnetic
+  field block; it tells the magnetic equation to use the solved NS velocity.
+- `couplage_fort` + `nb_iterations_couplage N` + `tolerance_couplage 1e-6`
+  enable strong Picard coupling (iterated within each timestep).
+- `correction_divergence { solveur_divergence Petsc Gmres { precond diag { } }
+  frequence_correction 1 seuil_divergence 1e-8 }` goes in the magnetic field
+  block (not NS). It projects the magnetic field to be divergence-free.
+- `Postraitement { Sondes { ... } }` must be at the `Pb` level (sibling of
+  the equation blocks), NOT nested inside `Convection_Diffusion_Magnetic_field`.
+
+## VKS cylindrical — Rm and stability
+
+- Current parameters: omega=0.1 rad/s, R_impeller=0.1545 m, R_c=0.206 m,
+  eta=0.078 m²/s → Rm ≈ 0.04 (low-Rm induction regime, well below dynamo
+  threshold Rm≈31–43). Pm ≈ 9.5e-6 (sodium-like).
+- Stability on fine mesh depends on wall type and coupling:
+  - Fixed walls (path 1): stable on all meshes (coarse/medium at dt=0.02,
+    fine at dt=0.01).
+  - Insulating walls + rotating: stable on medium, diverges on coarse.
+  - Conducting walls + rotating: stable on coarse/medium, diverges on fine.
+- **Ramp solution**: `Champ_Front_Fonc_txyz` with `tanh(t/0.1)` ramp of
+  impeller speed stabilizes all meshes (coarse/medium/fine) at dt=0.02. The
+  instantaneous full-speed start causes `KSP_DIVERGED_NANORINF`; the ramp
+  avoids the initial transient. See "Ramp-up stabilization" section above.
+- dt <= 0.02 required for force_lorentz on tetra meshes (dt=0.05 diverges).
+
+
+## Boundary layer / local refinement — practical notes
+
+Per-face 2D refinement via the SMESH Python API is **not straightforward**:
+`mesh.AddHypothesis(algo, sub_shape)` fails with "hypothesis of the same
+dimension is already assigned to this shape" when a global 2D algo exists.
+Sub-meshes (`GetSubMesh`) do not expose `Triangle()`. Full boundary layers
+require MeshGems (commercial, bundled with SALOME but not in the standard
+Python API).
+
+**Working alternatives:** (partitioned inner/outer cylinder mesh via `geom.MakePartition` was tried and abandoned — the conformal interface works but per-region mesh sizes require per-face 2D algos, which conflict with the global 2D algo in SMESH Python API; group assignment also splits boundary faces, requiring careful re-grouping.)
+
+1. **Ramp solution** (recommended): ramp the impeller speed with `tanh(t/0.1)`
+   in `Champ_Front_Fonc_txyz` — stabilizes all meshes without mesh changes.
+2. **Global refinement**: reduce `MESH_SIZE` everywhere (increases node count
+   but avoids the discontinuity issue).
+3. **SALOME GUI**: use MeshGems boundary layer algorithms interactively, then
+   export as MED 2.3.
+4. **Gmsh**: define the geometry in Gmsh with `BoundaryLayer` fields and export
+   to MED (requires OpenCASCADE or built-in geometry, which may not support
+   cylinders directly).
+
+The uniform mesh + ramp solution is sufficient for the current validation work.
+
+
+## MHD coupling syntax (`Convection_Diffusion_Magnetic_field`)
+
+- `force_lorentz` goes inside a `sources { force_lorentz { } }` block in
+  `Navier_Stokes_standard`, NOT bare in the magnetic field block.
+- `vitesse_hydraulique` is a standalone keyword (no braces) in the magnetic
+  field block — it makes the magnetic equation use the solved NS velocity.
+- `couplage_fort` + `nb_iterations_couplage N` + `tolerance_couplage X` enable
+  Picard iteration for the Lorentz-force/velocity coupling.
+- `correction_divergence { solveur_divergence Petsc Gmres { precond diag { } } frequence_correction 1 seuil_divergence 1e-8 }`
+  goes in the magnetic field block (not NS). Syntax is accepted but may cause
+  solver errors on some meshes.
+- `vitesse_hydraulique` + `couplage_fort` is the two-way coupling; without
+  `couplage_fort`, coupling is single-pass (less stable).
+
+## VKS cylindrical — stability findings
+
+- Rm ≈ 0.04 (low-Rm induction regime), Re ≈ 4300, Pm ≈ 9.5e-6 (sodium-like).
+- `paroi_defilante` + coupling diverges on coarse mesh at full speed (initial
+  transient). **Ramp solution**: use `Champ_Front_Fonc_txyz` with `tanh(t/0.1)`
+  factor to smoothly ramp impeller speed from 0 to 0.1 over ~0.5 s. This
+  stabilizes all meshes (coarse/medium/fine) at dt=0.02.
+- Fixed-wall coupling (`paroi_fixe`) is stable on all meshes (dt=0.01 on fine).
+- Conducting walls (`paroi_conductrice_magnetique`) stable on coarse/medium,
+  diverge on fine even at dt=0.0025.
+- Insulating walls (`paroi_isolante_magnetique`) diverge on coarse, stable on
+  medium at dt=0.01.
+- `force_lorentz` requires `dt <= 0.02` on tetra meshes (larger diverges).
+- `min()` is NOT available in TRUST's function parser; use `tanh()` for ramps.
