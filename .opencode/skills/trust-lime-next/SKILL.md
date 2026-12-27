@@ -47,3 +47,12 @@ Use these sources in order:
 If backlog sources are unavailable, say so. If sources conflict, report the
 discrepancy and point to the relevant files instead of presenting uncertain
 status as fact.
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`.

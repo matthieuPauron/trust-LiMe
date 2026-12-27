@@ -38,6 +38,13 @@ flags from `compile_commands.json` and the link line from baltik's recorded
 `link.txt`. See `tests/UnitTests/README.txt` and `docs/content/dev_corner/kernel_reuse.md`
 §7ter. Run these before notebook validation — seconds vs minutes.
 
+- **Header-only helpers** (e.g. `src/Normal_component_index.h`) can be tested
+  without the TRUST link dependency by compiling the test standalone against
+  gtest (`g++ -std=c++20 -I src -I $TRUST/include ...`), which avoids the
+  sanitizer-flag link mismatch when `exec_semi_opt/compile_commands.json`
+  carries `-fsanitize`. Register the test in `unit-tests.sh` for the normal
+  (TRUST-linked) run, but verify it standalone first.
+
 ## Build orchestration
 
 - Prefer `module_*` targets (module only, fast). Full targets (`optim`,
@@ -45,7 +52,9 @@ flags from `compile_commands.json` and the link line from baltik's recorded
 - For long builds, run in the background and poll instead of blocking:
   `.opencode/scripts/wait-build.sh [pattern] [poll_seconds]`.
 - Build target selection: `/build` (module), `/build-full` (kernel+module),
-  `/build-debug` (debug). Pass `$ARGUMENTS` to override the target.
+  `/build-debug` (debug). Pass `$ARGUMENTS` to override the target. Without
+  OpenCode commands (e.g. Hermes): `make module_semi_optim` (module),
+  `make semi_optim` (kernel+module), `make module_debug` (debug).
 - Environment must be sourced first (see `trust-lime-env` skill) or use
   `.opencode/scripts/with-trust-env.sh`.
 
@@ -109,3 +118,12 @@ grouping).
 
 - https://cea-trust-platform.readthedocs.io/en/v1.9.8/TRUST_Validation.html
 - https://cea-trust-platform.readthedocs.io/en/v1.9.8/DevTutorials.html
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`.

@@ -9,7 +9,10 @@ description: >
 # Validation notebook build cleanup
 
 Use this skill only when explicitly asked to clean validation notebook build
-outputs. Never run cleanup automatically after executing a notebook.
+outputs. Never run cleanup automatically after executing a notebook, except
+that `run-validation-pdf.sh` removes `build/` dirs (and stale `.son`/`.TU`/`.stop`
+files) under `share/Validation/Rapports_automatiques/` after producing
+`trust-LiMe_validation.pdf` — that is the automated pass, not a manual run.
 
 ## Scope and safety
 
@@ -43,3 +46,12 @@ outputs. Never run cleanup automatically after executing a notebook.
    Preserve the NUL-delimited paths when handling them; do not use an
    unquoted wildcard or broaden the removal scope.
 5. Report the number of directories removed and any failures.
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`.

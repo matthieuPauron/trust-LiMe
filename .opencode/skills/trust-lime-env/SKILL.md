@@ -67,3 +67,17 @@ the cache). Measure with `headroom perf --hours 1`. The proxy itself adds no
 token cost; `warming` must stay off (keep-alive requests count against the
 budget). Nightly Hermes job runs on Gemini, not Zen, so scheduled work never
 competes with interactive sessions.
+
+
+## Hermes usage
+
+In Hermes there are no OpenCode slash commands. Run the scripts above via the
+`terminal` tool (paths are repo-relative), read/edit files with `read_file` /
+`patch` / `write_file`, use `execute_code` for bulk checks, and `delegate_task`
+for parallel analysis. Heavy builds must pass `.opencode/scripts/check-heavy-build.sh`
+and follow the RAM guard in `AGENTS.md`. Hermes also enforces this via a
+`pre_tool_call` hook (see trust-lime-build-diagnostics): heavy builds during
+daytime/low RAM are blocked unless `HERMES_CRON_SESSION` is set. Checkpoints
+are enabled — use `/rollback` after a bad refactor. In-repo skills are
+content-locked (`skill_usage.set_locked`; UI path unconfirmed); unlock them
+before editing.
