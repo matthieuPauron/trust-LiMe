@@ -121,7 +121,8 @@ Entree& Convection_Diffusion_Magnetic_field::readOn(Entree& is)
           eff.valeurs().resize(1, 1);
           eff.valeurs()(0, 0) = eta + etat;
           Cerr << "Convection_Diffusion_Magnetic_field: turbulent magnetic diffusivity folded, "
-               << "eta_eff = " << (eta + etat) << " (eta=" << eta << ", eta_t=" << etat << ")" << finl;
+               << "eta_eff = " << (eta + etat) << " (eta=" << eta << ", eta_t=" << etat
+               << ") into " << diffusivite_effective_.valeur().que_suis_je() << finl;
         }
       else
         {
@@ -435,7 +436,8 @@ void Convection_Diffusion_Magnetic_field::completer()
                 }
               Cerr << "Convection_Diffusion_Magnetic_field: hydraulic turbulence model detected, "
                    << "using its k/epsilon for the magnetic eddy diffusivity "
-                   << "(eta_t in [" << eta_min << ", " << eta_max << "])." << finl;
+                   << "(eta_t in [" << eta_min << ", " << eta_max << "], field "
+                   << diffusivite_turbulente_magnetique_.valeur().que_suis_je() << ")." << finl;
             }
         }
     }
@@ -468,7 +470,8 @@ void Convection_Diffusion_Magnetic_field::completer()
       champs_compris_.ajoute_champ(diffusivite_turbulente_magnetique_);
       Cerr << "Convection_Diffusion_Magnetic_field: built turbulent magnetic diffusivity "
            << "eta_t = C_mu*k^2/eps/Pm_t (C_mu=" << C_mu_magnetique_
-           << ", Pm_t=" << prandtl_turbulent_magnetique_ << ")." << finl;
+           << ", Pm_t=" << prandtl_turbulent_magnetique_ << ", field "
+           << diffusivite_turbulente_magnetique_.valeur().que_suis_je() << ")." << finl;
     }
 
   // Phase 2 induction turbulence: when a turbulent magnetic diffusivity was given
@@ -505,7 +508,8 @@ void Convection_Diffusion_Magnetic_field::completer()
           terme_diffusif.valeur().associer_diffusivite(diffusivite_effective_.valeur());
           terme_diffusif.associer_diffusivite_pour_pas_de_temps(diffusivite_effective_.valeur());
           Cerr << "Convection_Diffusion_Magnetic_field: turbulent magnetic diffusivity folded "
-               << "(non-uniform) into eta_eff = eta + eta_t." << finl;
+               << "(non-uniform) into eta_eff = eta + eta_t (field "
+               << diffusivite_effective_.valeur().que_suis_je() << ")." << finl;
         }
     }
 
@@ -552,7 +556,9 @@ void Convection_Diffusion_Magnetic_field::completer()
               for (int c=0; c<etav.dimension(1); c++) { if (etav(i,c)<emin) emin=etav(i,c); if (etav(i,c)>emax) emax=etav(i,c); }
           }
         Cerr << "Convection_Diffusion_Magnetic_field: independent magnetic k-epsilon model active; "
-             << "using eta_eff = eta + eta_t (eta_t in [" << emin << ", " << emax << "])." << finl;
+             << "using eta_eff = eta + eta_t (eta_t in [" << emin << ", " << emax
+             << "], fields " << modele_turbulence_magnetique_->eta_t().que_suis_je()
+             << " / " << diffusivite_effective_.valeur().que_suis_je() << ")." << finl;
       }
     }
 

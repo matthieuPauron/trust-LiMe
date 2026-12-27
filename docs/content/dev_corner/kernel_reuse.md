@@ -1495,6 +1495,97 @@ kernel-side reads; until then, the coupled paths are validated by the
   analytic notebooks (ForceLorentzBalance, MMS_Coupled, HartmannTwoWay,
   Coupled_Feedback) and the 38-test arith-only unit suite, not by ASan.
 
+## 23. Magnetic k-ε closure: the VEF/PolyMAC branch selections proven at runtime (2026-12-27)
+
+`docs/content/NEXT.md` §3 item 1 still says "equation-side wiring to select
+them by discretization remains". That premise is stale: the selection exists and
+was exercised tonight. `Convection_Diffusion_Magnetic_field::completer()` types
+the VEF variants at lines 403/405, 449/451, 484/486 and 518/520 (non-VEF twins at
+413/460/493/526, numbers on `f84655f`); `Modele_turbulence_magnetique::completer()`
+branches on `is_vef` (line 96) and types `Champ_Fonc_Eta_Turbulent_VEF`/
+`Champ_Fonc_Somme_VEF` at 99–131. What was missing was *evidence*: the four
+diagnostic `Cerr` messages and the model completer now print
+`que_suis_je()` of the built fields (permanent probe, this commit). Runs:
+module `f84655f` + probe, kernel v1.9.8-4-g55f3d2b1c3, binary
+`trust-lime_semi_opt`, everything `nbProcs=1`, logs and probe datasets in
+`~/.orca/bots/limebot/reports/item18-vef2-20261227/`.
+
+| Provider path | Run | Runtime classes logged |
+|---|---|---|
+| A: prescribed uniform `eta_t` | frozen VEF 17² probe (no form runs the uniform fold) | fold `eta_eff = 0.055 ... into Champ_Uniforme` (`readOn` 111–125, discretisation-agnostic) |
+| B: `k_magnetique`/`epsilon_magnetique` operands | frozen 65² probes, both schemes — before this run **no form or unit test exercised path B** | VEF: `Champ_Fonc_Eta_Turbulent_VEF` + fold `Champ_Fonc_Somme_VEF`; PolyMAC: `Champ_Fonc_Eta_Turbulent` + `Champ_Fonc_Somme` |
+| C: hydraulic k-ε handoff | `MagneticStandalone/TurbulentDiffusion` coarse 17×65 (solved) | `field Champ_Fonc_Eta_Turbulent_VEF`, `folded ... (field Champ_Fonc_Somme_VEF)`, `eta_t in [0.045, 0.045]` |
+| D: `modele_turbulence_magnetique` | `MagneticTurbulence` frozen `coarse_poly`/`coarse_vef` + 3D twin `coarse3d_poly`/`coarse3d_vef` | VEF runs log the `..._VEF` pair, PolyMAC runs the non-VEF pair (`closure fields built as ...`) |
+
+- **Path C is VEF-only at runtime, but not because of the module.** Its PolyMAC
+  branch (line 413) is written yet unreachable on v1.9.8: the hydraulic
+  K_Epsilon model's `turbulence_paroi` keyword is `Param::REQUIRED`
+  (`Modele_turbulence_hyd_base.cpp:78`) and is typed with the discretisation
+  class appended (`Turbulence_paroi_base::typer_lire_turbulence_paroi`, line 63),
+  so on PolyMAC it always asks for `negligeable_PolyMAC_MPFA`. Neither kernel nor
+  TrioCFD registers any PolyMAC wall law (all `Lois_Paroi/` registrations are
+  `_VDF`/`_VEF`/`_EF`; grep for `POLYMAC` = 0). Observed abort at dataset read:
+  `NEGLIGEABLE_POLYMAC_MPFA is not a type` (probe
+  `turbdiff_poly.data`; the run ends inside TRUST's own error block — "Error
+  triggered at line 72" — and no exit code was captured, so **no segfault is
+  claimed here**). Consistent
+  with the "no PolyMAC wall law exists" note under Known gaps.
+- **Cross-discretisation measurements** (same manufactured fields
+  `k = 2+0.25cos2πx+0.15cos2πy`, `eps = 3+0.2cos2πx+0.1cos2πy`, continuous
+  range of `eta_t = 0.09·k²/eps ∈ [0.085333, 0.157091]`; 2D 65² frozen path D):
+  PolyMAC logs `eta_t in [0.0853733, 0.157045]`, VEF logs
+  `[0.0853488, 0.157086]` — schemes agree to ~3·10⁻⁴ relative, and VEF's
+  triangle centroids bracket the continuous extrema more tightly than PolyMAC's
+  cell centres. 3D twin (9³, `grav` sonde at (0.5,0.5,0.5)): PolyMAC returns the
+  manufactured field *exactly* at the nearest cell centre (0.4375)³
+  (`k = 1.5380602`, `eps = 2.6766422`); VEF returns `k = 1.5497813`,
+  `eps = 2.6848469` — the ≈1.2·10⁻² offset is P0-vs-P1 placement at that coarse
+  resolution, not a closure difference (identical formula and logged classes).
+  Solved same-path comparisons remain blocked by the `Pb_Induction` VEF
+  limitation (NEXT.md §3b).
+- **The eddy-fold decay shortfall is confirmed and reproducible on VEF**:
+  path C sonde `b(1)/b(0) = 0.450897` (bit-identical to the 2026-12-26 item19
+  measurement), fitted `λ = 0.785` from the probe's masked `polyfit` window vs
+  the continuous `(η+η_t)π² = 0.938` (−16 %); a full-series fit of the same decay
+  gives `λ = 0.797` (−15 %), so the two figures are **the same measurement under
+  different masks, fit-window dependent, not a drift** — both rest on the same
+  `0.450897` ratio. The molecular twin matches `exp(−ηπ²t)` within 0.4 %. A
+  PolyMAC control cannot run (wall-law gap above), so the attribution to the
+  VEF eddy-diffusivity operator stays open.
+- **NEXT.md accuracy check**: "hydraulic k-ε handoff is VEF-only" — true at
+  runtime, for the kernel wall-law reason above. "PolyMAC-only independent
+  model" — no longer true: the independent closure builds and runs on VEF
+  (frozen 2D + 3D twins); *solving* on VEF is still §3b-blocked. "VEF variants
+  … created and compile; wiring remains" — superseded: wiring is present on all
+  four paths and **proven by output on B and D**. Path C is proven by branching
+  and *blocked* on PolyMAC (wall-law gap above: its PolyMAC class selection was
+  never observed and cannot be), and path A is scheme-agnostic by construction —
+  only the VEF twin was probed, and `Champ_Uniforme` carries no discretisation
+  branch, so its PolyMAC side is inference from code, not observation.
+- **Tooling trap**: `make module_semi_optim` only links
+  `build/src/exec_semi_opt/_TRUSTModule_semi_opt.so`; the app binary pointed to
+  by `$exec_semi_opt` needs
+  `cmake --build build/src/exec_semi_opt --target exe` afterwards.
+- **v1.9.9 port relevance (item 24)**: the runtime-proven VEF pair derives from
+  kernel `Champ_Fonc_P0_VEF` (`src/Champ_Fonc_{Eta_Turbulent,Somme}_VEF.h:10`),
+  which exists in both kernels; both PolyMAC closure classes derive from
+  `Champ_Fonc_Elem_PolyMAC_CDO` (`src/Champ_Fonc_Eta_Turbulent.h:27`,
+  `src/Champ_Fonc_Somme.h:26`), whose header is **absent from v1.9.9**
+  (checked: no file and no class declaration anywhere in that tree; present in
+  v1.9.8 under `src/PolyMAC_family/Champs/`). **The keyword survives, though**:
+  v1.9.9 registers `Implemente_instanciable(Champ_Fonc_Elem_PolyMAC,
+  "Champ_Fonc_Elem_PolyMAC|Champ_Fonc_Elem_PolyMAC_CDO", Champ_Fonc_P0_base)`
+  (`src/PolyMAC_family/Champs/Champ_Fonc_Elem_PolyMAC.cpp:19`), same base, and
+  `Champ_Generique_Extraction.cpp:147` still emits the old string — so the
+  re-parent is a C++-side edit of includes and base clauses across the six
+  files, and **no `.data` file needs renaming**. The VEF branches verified here are
+  the port-stable side; the else-branches (413/460/493/526 and model lines
+  112–140) need re-parenting for v1.9.9. Related open question this run
+  narrowed: the K_Epsilon wall-law gap aborts the PolyMAC path-C twin *at model
+  read*, before any discretisation, so whether `Pb_MHD_Turbulent` +
+  `Navier_Stokes_turbulent` would solve on PolyMAC once re-parented remains
+  untested.
+
 ## Archive: AGENTS.md status history (moved 2026-10-24)
 
 The following sections were trimmed from AGENTS.md and relocated here to
