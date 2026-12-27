@@ -50,6 +50,10 @@ RAM on either host (laptop or workstation) and crash the machine (observed).
 and free RAM; if daytime or low memory, warn and require explicit
 confirmation. Run at night when possible, prefer background builds with
 notification + generous timeouts, and never run two heavy builds concurrently.
+Kernel builds happen about once every six months and are deliberately serial
+(`nice -n 19 make -j1`); the module build is the daily fast path — for it,
+never `make -j$(nproc)` but derive jobs from `MemAvailable` at roughly 2 GB per
+job (start `-j6`, raise toward `-j12` while free memory stays above ~3 GB).
 Revert `project.cfg` sanitizer flags afterwards. Helper:
 `.opencode/scripts/check-heavy-build.sh` (exits non-zero with a reason unless
 `TRUST_ALLOW_HEAVY_BUILD=1`).
