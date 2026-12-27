@@ -142,6 +142,9 @@ void Modele_turbulence_magnetique::completer(const Convection_Diffusion_Magnetic
 
   ref_cast(Convection_Diffusion_K_Magnetic, equation_k_.valeur()).associer_modele(*this);
   ref_cast(Convection_Diffusion_Epsilon_Magnetic, equation_epsilon_.valeur()).associer_modele(*this);
+  Cerr << "Modele_turbulence_magnetique: closure fields built as "
+       << eta_t_.valeur().que_suis_je() << " (eta_t), "
+       << diffusivite_k_.valeur().que_suis_je() << " (diffusivite_k)" << finl;
   mettre_a_jour(eqn.schema_temps().temps_courant());
 }
 
