@@ -1,7 +1,3 @@
-# VKS-cylindrical rotating: 3D coupled MHD in a cylinder with two #
-# counter-rotating impeller disks (paroi_defilante), laminar, no turbulence. #
-# Insulating magnetic walls. Starting from rest + small magnetic seed. #
-# Run on 2 ranks with partitioning: make_PAR.data vks_cyl_rotating.data 2 #
 dimension 3
 Pb_MHD pb
 Domaine dom
@@ -9,7 +5,7 @@ Domaine dom
 # BEGIN MESH #
 Read_MED {
     domain dom
-    file ../vks_cyl_coarse.med
+    file ../vks_cyl_$mesh.med
     mesh vks_cyl
 }
 # END MESH #
@@ -35,8 +31,8 @@ Schema_Euler_Implicite sch
 Read sch
 {
     tinit 0.
-    tmax 2.0
-    dt_max 0.02
+    tmax $tmax
+    dt_max $dt
     facsec 1e6
     facsec_max 1e6
     solveur implicite { solveur petsc cli { } }
@@ -50,10 +46,10 @@ Read pb
     nb_composantes 3
     fluide_incompressible
     {
-        mu      Champ_Uniforme 1 6.9e-4
-        rho     Champ_Uniforme 1 929
-        lambda  Champ_Uniforme 1 85
-        Cp      Champ_Uniforme 1 1380
+        mu      Champ_Uniforme 1 $mu
+        rho     Champ_Uniforme 1 $rho
+        lambda  Champ_Uniforme 1 $lambda
+        Cp      Champ_Uniforme 1 $Cp
         beta_th Champ_Uniforme 1 0.0
     }
 
@@ -65,18 +61,16 @@ Read pb
 
         boundary_conditions
         {
-            wall_top     paroi_defilante Champ_Front_Fonc_xyz 3 -0.1*y 0.1*x 0.
-            wall_bottom  paroi_defilante Champ_Front_Fonc_xyz 3 0.1*y -0.1*x 0.
+            wall_top     paroi_defilante Champ_Front_Fonc_xyz 3 -$omega*y $omega*x 0.
+            wall_bottom  paroi_defilante Champ_Front_Fonc_xyz 3 $omega*y -$omega*x 0.
             wall_cyl     paroi_fixe
         }
         initial_conditions { vitesse Champ_Uniforme 3 0. 0. 0. }
     }
 
-    # NOTE: force_lorentz coupling disabled — diverges (KSP_DIVERGED_NANORINF) with paroi_defilante. #
-    # Magnetic field is transported passively; coupling needs paroi_fixe walls + dt<=0.02. #
     Convection_Diffusion_Magnetic_field
     {
-        diffusivite_magnetique Champ_Uniforme 1 0.078
+        diffusivite_magnetique Champ_Uniforme 1 $eta
 
         diffusion  { }
         convection { amont }
@@ -87,9 +81,27 @@ Read pb
             wall_bottom  paroi_isolante_magnetique
             wall_cyl     paroi_isolante_magnetique
         }
-        initial_conditions { magnetic_field Champ_Uniforme 3 1e-4 1e-4 1e-4 }
+        initial_conditions { magnetic_field Champ_Uniforme 3 $bseed $bseed $bseed }
     }
 
+
+Postraitement
+        {
+            Sondes
+            {
+                sonde_P1 grav magnetic_field Periode 1e-2 Points 1 0. 0.206 0.
+                sonde_P2 grav magnetic_field Periode 1e-2 Points 1 0. 0.206 0.109
+                sonde_P3 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 -0.109
+                sonde_P4 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 0.109
+                sonde_P5 grav magnetic_field Periode 1e-2 Points 1 -0.206 0. 0.
+            }
+            format lata champs binaire dt_post 0.1
+            {
+                vitesse
+                magnetic_field
+                pression
+            }
+        }
 }
 
 Solve pb

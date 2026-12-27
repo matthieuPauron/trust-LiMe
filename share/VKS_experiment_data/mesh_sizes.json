@@ -1,0 +1,6 @@
+{
+  "_comment": "Mesh sizes used for VKS cylindrical meshes (Monchaux geometry). Regenerate with SALOME ExportMED version 23 (MED 2.x) for TRUST 1.9.8 compatibility.",
+  "vks_cyl_coarse": { "mesh_size": 0.04, "nodes": 85, "elements": 143 },
+  "vks_cyl_medium": { "mesh_size": 0.02, "nodes": 376, "elements": 700 },
+  "vks_cyl_fine": { "mesh_size": 0.01, "nodes": 1477, "elements": 2852 }
+}
