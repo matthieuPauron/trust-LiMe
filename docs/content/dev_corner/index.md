@@ -7,6 +7,7 @@ how to contribute, and how the documentation itself is produced.
 - @subpage TrustLiMe_dc_build
 - @subpage TrustLiMe_dc_kernelreuse
 - @subpage TrustLiMe_dc_kernelpatches
+- @subpage TrustLiMe_dc_sanitizers
 - @subpage TrustLiMe_dc_skills
 - @subpage TrustLiMe_dc_agentteam
 - @subpage TrustLiMe_docsys
