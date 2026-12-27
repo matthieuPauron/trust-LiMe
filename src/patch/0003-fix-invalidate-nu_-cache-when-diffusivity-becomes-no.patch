@@ -1,0 +1,30 @@
+From 382448ab02c5a577839c1f741bab6d9038b26141 Mon Sep 17 00:00:00 2001
+From: Matthieu Pauron - Dell Precision <matthieu.pauron.pro@gmail.com>
+Date: Sun, 25 Oct 2026 08:00:18 +0100
+Subject: [PATCH 3/4] fix: invalidate nu_ cache when diffusivity becomes
+ non-uniform
+
+---
+ .../Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp         | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
+index 448489bb5e..7aabe8e637 100644
+--- a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
++++ b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
+@@ -38,7 +38,11 @@ void Op_Diff_PolyMAC_MPFA_base::mettre_a_jour(double t)
+   if (t <= t_last_maj_)
+     return;
+ 
+-  if (!nu_constant_)
++  // A diffusivity that is no longer uniform (e.g. a Champ_Fonc / Champ_Fonc_Somme
++  // rebuilt in a problem's completer()) must invalidate the cached nu_ even if
++  // nu_constant_ was set at discretisation time, when the diffusivity was still
++  // the (uniform) molecular value.
++  if (!nu_constant_ || !sub_type(Champ_Uniforme, diffusivite()))
+     nu_a_jour_ = 0, phif_a_jour_ = 0;
+ 
+   t_last_maj_ = t;
+-- 
+2.43.0
+
