@@ -38,10 +38,10 @@ the consolidated, user-facing view.
 | VKS cylindrical (laminar proxy) | in progress (running) | VEF port verified on coarse/medium/fine meshes; `vks_cyl_rotating.data` with `paroi_defilante` impellers and `force_lorentz` coupling runs 1.0 s on the fine mesh (dt=0.02); `VKSRotating.ipynb` added; longer runs / conducting-wall impellers / validation assertions remain |
 | Inertial-Re benchmark (HartmannDeveloping) | validated | `MagneticCoupled/HartmannDeveloping`: finite duct, plug inlet, outlet with Hartmann pressure profile; coarse/standard/fine mesh scan runs; outlet u converges (5.5e-4 std->fine); mass-flow conserved (err ~5e-3->3.5e-3); monotonic development; centerline is max; time-converged (drift < 1e-6). Profile is a developing entry flow (development ratio 0.69->0.64); ~28% normalized shape error vs mass-flow-fitted Hartmann (upwind numerical diffusion + entry physics). |
 
-@note The full reportable suite report is generated nightly. The last full
-pre-merge report was 31/32 (30/31 after merging the two Shercliff forms into
-one); the targeted `HartmannTwoWay` rerun has passed since then. No manual full
-report run is required.
+@note The nightly sweep covers 22 forms (7 `MagneticCoupled` + 15
+`MagneticStandalone`) and passed 22/22 on 2026-12-27. The 31/32 and 30/31
+figures predate the 2D/3D consolidation and no longer describe any current
+form set. No manual full report run is required.
 
 ## 3. Prescribed for the next weeks
 
@@ -51,7 +51,7 @@ verification/validation, then full physical cases.
 
 1. **VEF port of magnetic k-ε closure** — PolyMAC-only today; hydraulic k-ε handoff is VEF-only, so the closures cannot run on the same mesh. VEF variants `Champ_Fonc_Eta_Turbulent_VEF` and `Champ_Fonc_Somme_VEF` now created and compile (base `Champ_Fonc_P0_VEF`); equation-side wiring to select them by discretization remains. Sub-items from `plans/turbulent_edm_closure.md` §6: VEF twin of `MagneticTurbulence` (manufactured + transport + energy + decay), cross-discretization comparison with the hydraulic handoff path, and documentation of VEF-specific operator behaviour. *(software)*
 2. **Complete magnetic k-ε verification** — restart/save-restore check, full coarse/standard/fine ladder for manufactured terms, calibration and physical validation. Sub-items from `plans/turbulent_edm_closure.md` §6 and `plans/induction_turbulence.md`: restart persistence of `k_b`/`epsilon_b` and constants (identical continuation); mesh/time convergence ladder with assertions; 3D twin merged into `MagneticStandalone/MMS/MMS.ipynb`; coupled regression (molecular-only vs prescribed `eta_t` vs hydraulic fallback vs independent model); physical benchmark (Frick et al. toroidal sodium channel for `eta_t` magnitude). *(physical verification)*
-3. **Gauss-law sanitizer follow-up** — 2D/3D forms pass; 38 arithmetic-only and 74 full unit tests pass, but sanitizer coverage is not recorded. *(software)*
+3. **Gauss-law sanitizer follow-up** — 2D/3D forms pass; `--arith-only` 39/39 passes (artifact 2026-12-27); the full-mode suite (80 registered tests) has no recorded passing run — re-run and archive the JSON before quoting it. Sanitizer coverage remains unrecorded. *(software)*
 4. **Long term: advanced coupled physics and VKS** — magnetic fluctuation transport/full turbulent MHD closure, Ohmic heating, high-Rm nonlinear coupling, dynamo threshold and saturation. *(full physical cases)*
 5. **GPU/Kokkos port — sub-task 1: build & verify** — ~~build a GPU-enabled kernel+module (`-cuda=<ccXX>`), rebuild trust-LiMe against it, verify a small VEF case runs on GPU and matches CPU numerically.~~ **Not feasible on this workstation**: GPU is a consumer Radeon RX 7600/7700S (Navi 33, gfx1102/RDNA3); TRUST's ROCm path supports only MI250X (gfx90a) and MI300A (gfx942), no hipcc compiler or working compute runtime present. Requires an HPC AMD node (MI250X/MI300A) or an NVIDIA GPU with CUDA. *(software; blocked by hardware)*
 6. **Run sanitizer coverage** — ASan/UBSan remains open, especially for the divergence-projection assembly and full-kernel interactions. *(software; unreachable by Hermes — RAM-intensive, user runs manually)*

@@ -153,10 +153,15 @@ source of truth), with the three comment-marker regions and `nbProcs=2` +
 - `MagneticStandalone/MagneticTurbulence/` verifies frozen manufactured
   transport terms and zero-production analytic decay on PolyMAC_P0; spatial
   transport, VEF, restart, calibration, and physical validation remain open.
-- GoogleTest suite: 38 arithmetic-only and 74 full tests pass (rerun 2026-10-26).
-- `HartmannTwoWay` targeted rerun passed all 18 cases (2026-10-26). The full
-  report is generated nightly; the last pre-merge sweep was 31/32 (30/31 after
-  the Shercliff merge), so no manual report run is needed.
+- GoogleTest suite: 39/39 arithmetic-only tests pass (verified 2026-12-27,
+  `reports/suite-truth-2026-12-27.md`; source total 85 macros, full-mode runner
+  covers 80). The "74 full pass (2026-10-26)" figure was commit-message only and
+  the suite has since grown — full-suite green must be re-established with a
+  dated run before it is quoted again.
+- Nightly sweep covers 22 forms (7 `MagneticCoupled` + 15 `MagneticStandalone`)
+  and passed 22/22 on 2026-12-27 (`validation_status.json`). The pre-merge
+  "31/32 (30/31)" figures describe the deleted 2026-10-26 form set and are kept
+  only as history; `Misc`/`VKS_experiment` sit outside the nightly cats.
 
 Full history archived in `docs/content/dev_corner/kernel_reuse.md`.
 
@@ -225,13 +230,14 @@ for the script location.
   `Pb_MHD`, `Pb_MHD_Turbulent`, `Pb_MHD_Thermal` (equation 0 is always
   momentum). See `docs/content/dev_corner/kernel_reuse.md` §20.
 - Standalone magnetic induction equation; paired 2D/3D validation notebooks
-  are merged under `MagneticStandalone/`. Dimension-specific forms remain in
-  `MagneticStandalone3D/MMS_3D/`; Shercliff now runs both dimensions from
+  are merged under `MagneticStandalone/` (the 3D twin directories, including
+  former `MMS_3D/`, were folded into their `MagneticStandalone/MMS/`-style
+  forms at consolidation, `04d4c75`); Shercliff runs both dimensions from
   `MagneticStandalone/Shercliff/`.
 - Kernel/module built (`trust-lime`, `trust-lime_semi_opt`, `trust-lime_opt`).
-- Reportable suite: 31 forms (latest pre-merge sweep: 31/32). Most baselines on 2
-  ranks; `GaussLaw` 3D and Shercliff 3D standard/fine sequential. PDFs
-  concatenated by `run-validation-pdf.sh`.
+- Reportable suite: nightly sweep covers 22 forms, passed 22/22 on 2026-12-27.
+  Most baselines on 2 ranks; `GaussLaw` 3D and Shercliff 3D standard/fine
+  sequential. PDFs concatenated by `run-validation-pdf.sh`.
 - Features: divergence correction (`correction_divergence`), Lorentz force
   coupling (one- and two-way), post-treatment fields (`Champ_Fonc_MHD`),
   turbulent magnetic diffusivity paths. Details in `docs/content/dev_corner/kernel_reuse.md`
