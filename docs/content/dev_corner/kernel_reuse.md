@@ -1586,6 +1586,62 @@ module `f84655f` + probe, kernel v1.9.8-4-g55f3d2b1c3, binary
   `Navier_Stokes_turbulent` would solve on PolyMAC once re-parented remains
   untested.
 
+## 24. v1.9.9 leverage audit: tracer, triple correlation, Dense_algebra, PCH/thin-ar (2026-12-28, P2.3 / item 52)
+
+Full evidence report: `~/.orca/bots/limebot/reports/p2-3-v199-leverage-20261228.md`
+(kernel tree `~/Development/trust-code` @ tag `v1.9.9`, branch
+`matthieuPauron/p2-3-v199-leverage`). Confirmed new in v1.9.9 against
+`git ls-tree v1.9.8` — none of this exists on the `main` platform (v1.9.8).
+
+- **`Postraitement_Particules`** (`src/Kernel/Postraitement/Particle_tracer/`)
+  detects our exact velocity unknown class: `is_polymac_face_field()` matches
+  `Champ_Face_PolyMAC*` normal-only face fields
+  (`Postraitement_Particules_Interpolation.cpp:40-44`, spatial path at `:512`);
+  `advection_field vitesse` needs **no module code change**. Docs matrix:
+  `docs/content/trust_tools/particle_tracker.md:107-113` (spatial = affine per
+  cell fitted on face normals; never force `element_center` on PolyMAC).
+  `advection_normalize` (`Postraitement_Particules_Options.cpp:67-69`) turns any
+  vector field into streamlines → magnetic field-line views for free. Kernel
+  demos: `Verification/HowTo/Particle_postprocessing/` (8 cases) — **none uses a
+  PolyMAC discretisation**, our first form makes us the validator; stage
+  `MagneticStandalone/TracerPolyMAC` right after the v1.9.9 cutover (gated on
+  kernel patch 0001 rebase, see item 44 report).
+- **`Op_Correlation_Triple`** computes ⟨(F−⟨F⟩)(G−⟨G⟩)(H−⟨H⟩)⟩ incrementally
+  with full restart state in one extended `DoubleTab`
+  (`Op_Correlation_Triple.h:22-56`); data keyword `correlation_triple` inside
+  `Post_processing/Definition_champs` with
+  `sources_reference { F , G , H }`
+  (`Champ_Generique_Correlation_Triple.cpp:23-25`, `…_Triple.h:31`). Zero usages
+  in kernel docs/Validation and TrioCFD v1.9.9 — first user. **Trap:** the
+  computed-field class name is string-derived (`Op_Correlation_Triple.cpp:62-71`
+  → strips `Champ_`/`Fonc_`, prepends `Champ_Fonc_`), so element-derived sources
+  stay canonical but a raw face unknown would yield a nonexistent
+  `Champ_Fonc_Face_PolyMAC_MPFA`; correlate element fields only (our
+  `Champ_Fonc_MHD`/`conv_k`-style names) until a face-source probe passes.
+- **`Dense_algebra`** (LAPACK wrappers DGELSY/DGELS/DSYEV/DGESVD + cached
+  scratch, `src/Kernel/Math/Dense_algebra.h:63-164`, introduced by
+  `93558ba088`): **0 call sites in module `src/`** and none needed today. It is
+  already inside our hot path indirectly — the kernel calls it from
+  `Champ_Face_PolyMAC_MPFA::correct_to_second_order`
+  (`include/Champ_Face_PolyMAC_MPFA.h:114`) and the MPFA/CDO geometry +
+  assembly units. Designated pattern if the GG+BFS wall-gradient hack in
+  `gradient_b_elements` (`src/Convection_Diffusion_Magnetic_field.cpp:888-905`)
+  is ever upgraded to per-element least-squares; LAPACK symbols link
+  transitively through `libTRUST` (kernel `--with-blaslapack-dir=…/LIBLAPACK`).
+- **PCH/thin-ar**: `TRUST_pch.h` wiring sits **inside `if(NOT ATELIER)`**
+  (`bin/KSH/Createcmakefile.py:482,515-549`) → module (`make module_*`) builds
+  get no PCH; kernel builds do (verified in today’s v1.9.9 kernel build log:
+  `obj_trust_pch.dir/cmake_pch.hxx.gch` at 1%). Micro-benchmark (exact
+  `compile_commands.json` flags, `CCACHE_DISABLE=1`, assets beside the report):
+  force-including a self-built `TRUST_pch.h.gch` saves **−23.1 %** (Pb_MHD) /
+  **−28.1 %** (Convection_Diffusion_Magnetic_field) per module TU — a future
+  baltik PCH wiring wish, not today’s gain. Thin-ar
+  (`8ae9c7426e`, `bin/KSH/thin_ar.sh`) applies globally (`:40-53`) but baltik
+  module builds create **no `.a`** (`lib.dir` → shared `libatelier_opt.so`), so
+  no module-path effect either; kernel archives are genuinely thin
+  (`!<thin>` magic). **Operational caveat: a thin `.a` breaks if the kernel
+  build tree (`MonoDir_*`) is moved or removed between configure and link.**
+
 ## Archive: AGENTS.md status history (moved 2026-10-24)
 
 The following sections were trimmed from AGENTS.md and relocated here to
