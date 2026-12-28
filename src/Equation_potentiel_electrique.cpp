@@ -126,6 +126,18 @@ DoubleTab& Equation_potentiel_electrique::derivee_en_temps_inco(DoubleTab& deriv
   return derivee;
 }
 
+int Equation_potentiel_electrique::preparer_calcul()
+{
+  resoudre_potentiel();
+  return 1;
+}
+
+void Equation_potentiel_electrique::mettre_a_jour(double temps)
+{
+  resoudre_potentiel();
+  inconnue().mettre_a_jour(temps);
+}
+
 void Equation_potentiel_electrique::fill_sigma_cells(std::vector<double>& sig) const
 {
   const Domaine_VF& dvf = ref_cast(Domaine_VF, domaine_dis());

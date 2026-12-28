@@ -39,6 +39,7 @@ public:
   void mettre_a_jour(double temps) override;
   const Motcle& domaine_application() const override;
   DoubleTab& derivee_en_temps_inco(DoubleTab&) override;
+  int equation_non_resolue() const override { return 1; }
 
   const Champ_Don_base& champ_sigma() const;
   const std::vector<double>& last_face_currents() const { return last_face_current_; }

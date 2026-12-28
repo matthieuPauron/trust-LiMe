@@ -82,6 +82,7 @@ Read pb
         conductivite_electrique Champ_Uniforme 1 2.0
         champ_induit_impose 0. 0.
         solveur_potentiel Petsc GCP { precond block_jacobi_ilu { level 0 } rtol 1.e-14 }
+        initial_conditions { potentiel_electrique Champ_Uniforme 1 0.0 }
         boundary_conditions
         {
             gauche electrode Champ_Front_Uniforme 1 1.0
