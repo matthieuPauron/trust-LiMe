@@ -151,7 +151,7 @@ target the magnetic induction equation solved in standalone form.
 The `force_lorentz` keyword activates a one-way coupled momentum equation
 via `J × B`. The **two-way** mode adds the `vitesse_hydraulique` keyword on
 the magnetic equation (solved NS velocity as transport velocity, bound in
-`completer()`). Five forms cover the coupled path (`MMS_Coupled` carries both
+`completer()`). Six forms cover the coupled path (`MMS_Coupled` carries both
 geometries — its 2D case and its 3D twin `mms_coupled_3d` in the same form):
 
 | Form | What it validates |
@@ -161,6 +161,7 @@ geometries — its 2D case and its 3D twin `mms_coupled_3d` in the same form):
 | `Coupled_Feedback/` | both coupling modes: the baseline documents the one-way limit (\f$b\f$ frozen to machine precision with \f$u_0 \neq 0\f$), the merged `twoway_feedback.data` case (`vitesse_hydraulique`) asserts the two-way discriminator \f$10^{-3} < \max_t \|\mathbf{b}-\mathbf{b}_0\| < 0.5\f$ |
 | `HartmannTwoWay/` | the **quantitative** two-way follow-up announced by `Coupled_Feedback`: a channel driven by an imposed pressure difference with both feedbacks live — the solved \f$u\f$ relaxes to the analytic Hartmann profile (\f$\mathrm{Ha}=5\f$, centreline 12.7× below Poiseuille, core error < 1 %), the stretching source induces the analytic \f$b_x\f$ from the *solved* velocity, and the open boundaries impose the analytic magnetic-pressure profile \f$p(y) = P - b_x(y)^2/(2\mu_0)\f$; scans \f$Re_H=\rho U_H(0)L/\mu \in \{0.01,0.1,1,10\}\f$ × \f$Ha \in \{2.5,5,7.9\}\f$ (12 points) at fixed \f$Rm=0.1\f$, asserting the exact suppression factor and field profiles |
 | `ErrorInputs/` | the four merged malformed-input datasets (`error_bad_force`, `error_missing_ps`, `error_two_way_no_ns`, `error_two_way_both_velocities`): each rejected with a non-zero exit and a readable diagnostic (also removing the historical duplicate `Error_MissingPressureSolver` row) |
+| `EMPump/` | sequential-only EM-pump POC: imposed-field conduction pump with uniform open-end pressure (no analytic magnetic-pressure profile), closed-end dead-head pressure head \f$\Delta p=sB_0L=0.05\f$, two-way Hartmann reference with uniform open-end pressure, molecular/zero-Lorentz controls, `couplage_fort`, and a tiny 3D divergence diagnostic; see @ref TrustLiMe_dc_empump |
 
 An exploratory \f$(Re_H,Ha)=(100,7.9)\f$ case left the Hartmann branch in
 the finite-length channel, so that higher-Re endpoint is not part of the

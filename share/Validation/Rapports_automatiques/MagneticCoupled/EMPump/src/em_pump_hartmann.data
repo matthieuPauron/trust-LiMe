@@ -1,0 +1,119 @@
+dimension 2
+Pb_MHD pb
+Domaine dom
+
+# Pressure-driven two-way Hartmann reference with the analytic #
+# outlet magnetic-pressure profile REMOVED: both open ends #
+# impose a UNIFORM pressure only. Insulating walls, uniform #
+# applied field b_y = 1 initially, two-way induction coupling. #
+Mailler dom
+{
+    Pave pave
+    {
+        Origine              0. -0.5
+        Nombre_de_Noeuds     $nx $ny
+        Longueurs            1.  1.
+    }
+    {
+        Bord gauche   X = 0.   -0.5 <= Y <= 0.5
+        Bord droite   X = 1.   -0.5 <= Y <= 0.5
+        Bord bas      Y = -0.5  0. <= X <= 1.
+        Bord haut     Y = 0.5   0. <= X <= 1.
+    }
+}
+
+Polymac_p0 dis
+
+Associate pb dom
+
+Schema_Euler_Implicite sch
+Read sch
+{
+    tinit 0.
+    tmax $tmax
+    dt_max 0.05
+    facsec 1e6
+    facsec_max 1e6
+    solveur implicite { solveur petsc cli { } }
+}
+
+Associate pb sch
+Discretize pb dis
+
+Read pb
+{
+    nb_composantes 2
+    fluide_incompressible
+    {
+        mu      Champ_Uniforme 1 1.0
+        rho     Champ_Uniforme 1 1.0
+        lambda  Champ_Uniforme 1 1.0
+        Cp      Champ_Uniforme 1 1.0
+        beta_th Champ_Uniforme 1 0.0
+    }
+
+    Navier_Stokes_standard
+    {
+        solveur_pression Petsc Cholesky { }
+        diffusion  { }
+        convection { amont }
+
+        boundary_conditions
+        {
+            gauche  frontiere_ouverte_pression_imposee Champ_front_fonc_txyz 1 1.
+            droite  frontiere_ouverte_pression_imposee Champ_front_fonc_txyz 1 0.
+            bas     paroi_fixe
+            haut    paroi_fixe
+        }
+        initial_conditions
+        {
+            vitesse Champ_Uniforme 2 0. 0.
+        }
+        sources
+        {
+            force_lorentz { }
+        }
+    }
+
+    Convection_Diffusion_Magnetic_field
+    {
+        diffusivite_magnetique Champ_Uniforme 1 $eta
+        vitesse_hydraulique
+
+        diffusion  { }
+        convection { amont }
+
+        sources
+        {
+            induction_stretching { }
+        }
+
+        boundary_conditions
+        {
+            gauche  Neumann_Paroi_adiabatique
+            droite  Neumann_Paroi_adiabatique
+            bas     Neumann_Paroi_adiabatique
+            haut    Neumann_Paroi_adiabatique
+        }
+        initial_conditions { magnetic_field Champ_Uniforme 2 0. 1. }
+    }
+
+    Postraitement
+    {
+        Sondes
+        {
+            $profile_probe
+            $divb_probe
+            $j_probe
+            sonde_p1 grav pression Periode 1e-6 Points 1 0.375 $y_c
+            sonde_p2 grav pression Periode 1e-6 Points 1 0.625 $y_c
+            sonde_u_c grav vitesse Periode 1e-6 Points 1 0.375 $y_c
+            sonde_u_w grav vitesse Periode 1e-6 Points 1 0.375 $y_w
+            sonde_b_c grav magnetic_field0 Periode 1e-6 Points 1 0.375 $y_c
+            sonde_by grav magnetic_field1 Periode 1e-6 Points 1 0.375 $y_c
+            sonde_fl_c grav force_lorentz Periode 1e-6 Points 1 0.375 $y_c
+        }
+    }
+}
+
+Solve pb
