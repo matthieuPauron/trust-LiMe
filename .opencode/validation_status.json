@@ -22,10 +22,10 @@
       }
     }
   },
-  "updated": "2026-11-02T20:12:23.937759+00:00",
+  "updated": "2026-12-27T09:23:17.653431+00:00",
   "validation": {
     "MagneticCoupled/Coupled_Feedback": {
-      "last_run": "2026-11-02T15:29:22.860125+00:00",
+      "last_run": "2026-12-27T00:15:45.241984+00:00",
       "status": "pass"
     },
     "MagneticCoupled/ErrorInputs": {
@@ -33,28 +33,28 @@
       "status": "pass"
     },
     "MagneticCoupled/ForceLorentzBalance": {
-      "last_run": "2026-11-02T15:29:31.973254+00:00",
+      "last_run": "2026-12-27T00:15:54.268755+00:00",
       "status": "pass"
     },
     "MagneticCoupled/HartmannDeveloping": {
-      "last_run": "2026-11-02T15:29:42.235076+00:00",
+      "last_run": "2026-12-27T00:16:03.793679+00:00",
       "status": "pass"
     },
     "MagneticCoupled/HartmannTwoWay": {
-      "last_run": "2026-11-02T15:30:53.399959+00:00",
+      "last_run": "2026-12-27T00:17:13.723141+00:00",
       "note": "targeted notebook rerun passed all 18 cases; full report not regenerated (nightly)",
       "status": "pass"
     },
     "MagneticCoupled/MMS_Coupled": {
-      "last_run": "2026-11-02T15:31:04.514088+00:00",
+      "last_run": "2026-12-27T00:17:24.526902+00:00",
       "status": "pass"
     },
     "MagneticCoupled/ShercliffDuct3D": {
-      "last_run": "2026-11-02T15:31:12.770156+00:00",
+      "last_run": "2026-12-27T00:17:32.442349+00:00",
       "status": "pass"
     },
     "MagneticCoupled/TemperatureDependentEta": {
-      "last_run": "2026-11-02T15:31:20.158067+00:00",
+      "last_run": "2026-12-27T00:17:39.915909+00:00",
       "status": "pass"
     },
     "MagneticCoupled3D/Coupled_Feedback3D": {
@@ -86,15 +86,15 @@
       "status": "pass"
     },
     "MagneticStandalone/Advection": {
-      "last_run": "2026-11-02T15:14:05.551118+00:00",
+      "last_run": "2026-12-27T00:00:35.562512+00:00",
       "status": "pass"
     },
     "MagneticStandalone/ConductingWall": {
-      "last_run": "2026-11-02T15:14:13.088670+00:00",
+      "last_run": "2026-12-27T00:00:43.201268+00:00",
       "status": "pass"
     },
     "MagneticStandalone/Diffusion": {
-      "last_run": "2026-11-02T15:14:22.945135+00:00",
+      "last_run": "2026-12-27T00:00:54.184221+00:00",
       "status": "pass"
     },
     "MagneticStandalone/ErrorInputs": {
@@ -103,19 +103,19 @@
       "status": "pass"
     },
     "MagneticStandalone/GaussLaw": {
-      "last_run": "2026-11-02T15:14:33.180080+00:00",
+      "last_run": "2026-12-27T00:01:04.652203+00:00",
       "status": "pass"
     },
     "MagneticStandalone/Hartmann1D": {
-      "last_run": "2026-11-02T15:15:15.731558+00:00",
+      "last_run": "2026-12-27T00:01:47.851174+00:00",
       "status": "pass"
     },
     "MagneticStandalone/Invariance": {
-      "last_run": "2026-11-02T15:15:26.463928+00:00",
+      "last_run": "2026-12-27T00:01:58.651531+00:00",
       "status": "pass"
     },
     "MagneticStandalone/MMS": {
-      "last_run": "2026-11-02T15:15:40.982405+00:00",
+      "last_run": "2026-12-27T00:02:12.332911+00:00",
       "status": "pass"
     },
     "MagneticStandalone/MMS_2D": {
@@ -123,36 +123,36 @@
       "status": "pass"
     },
     "MagneticStandalone/MagneticTurbulence": {
-      "last_run": "2026-11-02T15:16:37.257167+00:00",
+      "last_run": "2026-12-27T00:03:07.002718+00:00",
       "status": "pass"
     },
     "MagneticStandalone/MagneticTurbulenceRestart": {
-      "last_run": "2026-11-02T15:16:45.732915+00:00",
+      "last_run": "2026-12-27T00:03:15.257854+00:00",
       "status": "pass"
     },
     "MagneticStandalone/Shercliff": {
-      "last_run": "2026-11-02T15:17:57.266407+00:00",
+      "last_run": "2026-12-27T00:04:25.735798+00:00",
       "note": "Merged 2D/3D form; 20 coarse baseline probe files reproduced exactly and both mesh scans passed.",
       "status": "pass"
     },
     "MagneticStandalone/SourceStretching": {
-      "last_run": "2026-11-02T15:28:35.183970+00:00",
+      "last_run": "2026-12-27T00:14:58.819709+00:00",
       "status": "pass"
     },
     "MagneticStandalone/SteadyState": {
-      "last_run": "2026-11-02T15:28:44.383990+00:00",
+      "last_run": "2026-12-27T00:15:08.099190+00:00",
       "status": "pass"
     },
     "MagneticStandalone/TurbulenceDiffusion": {
-      "last_run": "2026-11-02T15:28:53.226415+00:00",
+      "last_run": "2026-12-27T00:15:16.038325+00:00",
       "status": "pass"
     },
     "MagneticStandalone/TurbulentDiffusion": {
-      "last_run": "2026-11-02T15:29:01.314907+00:00",
+      "last_run": "2026-12-27T00:15:23.859614+00:00",
       "status": "pass"
     },
     "MagneticStandalone/VaryingVelocity": {
-      "last_run": "2026-11-02T15:29:13.467814+00:00",
+      "last_run": "2026-12-27T00:15:36.104950+00:00",
       "status": "pass"
     },
     "MagneticStandalone3D/MMS_3D": {
