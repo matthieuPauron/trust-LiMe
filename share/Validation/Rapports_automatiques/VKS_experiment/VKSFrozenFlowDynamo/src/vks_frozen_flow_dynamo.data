@@ -1,0 +1,136 @@
+# P2 skeleton (no run): frozen-flow kinematic dynamo, VKS-like cylinder.
+# Kinematic induction only (Pb_Induction): velocity is prescribed/frozen,
+# no Navier-Stokes solve, no Lorentz feedback. Scans magnetic Reynolds
+# number Rm = U*L/eta = omega*R*R/eta by varying eta (primary) or omega.
+#
+# Builds on:
+# - MagneticStandalone/FrozenFlowRmScan/src/frozen_flow_rm_scan.data (frozen Rm scan)
+# - VKS_experiment/VKSRotating/src/vks_cyl_rotating.data (VKS mesh/BCs/probes)
+# - VKS_experiment/VKSRotating/src/vks_cyl_matrix.data (divB/energy diagnostics)
+#
+# Placeholders (injected by notebook/script): $mesh, $omega, $eta, $tmax, $dt, $bseed
+# Geometry (VKS cylinder): R = 0.206 m, H = 0.412 m, z in [-H/2, H/2].
+# Suggested sweep: Rm in {1,5,10,20,40} => eta = omega*R^2/Rm (omega=10, R=0.206).
+#
+# Frozen flow: analytic counter-rotating two-cell toroidal proxy (divergence-free).
+#   ux = -omega * y * (2*z/H),  uy = omega * x * (2*z/H),  uz = 0
+# Two counter-rotating azimuthal cells (z>0 / z<0), U = omega*R at rim mid-plane.
+# Proxy only (no poloidal pumping) — not a solved VKS flow; swap for a precomputed
+# NS snapshot for a promoted form. See PLAN.md.
+#
+# Sequential by default (one rank). Promote to parallel only with the
+# parallel_ok markers and a documented justification.
+
+dimension 3
+Pb_Induction pb
+Domaine dom
+
+# BEGIN MESH #
+Read_MED {
+    domain dom
+    file ../VKSRotating/vks_cyl_$mesh.med
+    mesh vks_cyl
+}
+# END MESH #
+
+# BEGIN PARTITION
+Partition dom
+{
+    Partition_tool metis { nb_parts 2 }
+    Larg_joint 2
+    zones_name DOM
+}
+End
+END PARTITION #
+# BEGIN SCATTER
+Scatter DOM.Zones dom
+END SCATTER #
+
+VEFPreP1B dis
+
+Associate pb dom
+
+Schema_Euler_Implicite sch
+Read sch
+{
+    tinit 0.
+    tmax $tmax
+    dt_max $dt
+    facsec 1e6
+    facsec_max 1e6
+    solveur implicite { solveur petsc cli { } }
+}
+
+Associate pb sch
+Discretize pb dis
+
+Read pb
+{
+    nb_composantes 3
+    fluide_incompressible
+    {
+        mu      Champ_Uniforme 1 1.0
+        rho     Champ_Uniforme 1 1.0
+        lambda  Champ_Uniforme 1 1.0
+        Cp      Champ_Uniforme 1 1.0
+        beta_th Champ_Uniforme 1 0.0
+    }
+
+    Convection_Diffusion_Magnetic_field
+    {
+        # Rm = U*L/eta = omega*R*R/eta ; scan eta (primary) or omega. #
+        diffusivite_magnetique Champ_Uniforme 1 $eta
+
+        # Frozen kinematic flow (prescribed, no NS solve). #
+        # Counter-rotating two-cell toroidal proxy, divergence-free: #
+        #   u_theta(r,z) = omega*r*(2*z/H), H=0.412 m => two counter-rotating cells. #
+        vitesse_magnetique Champ_Fonc_xyz dom 3 -$omega*y*(2*z/0.412) $omega*x*(2*z/0.412) 0.
+
+        diffusion  { }
+        convection { amont }
+
+        boundary_conditions
+        {
+            wall_top     paroi_isolante_magnetique
+            wall_bottom  paroi_isolante_magnetique
+            wall_cyl     paroi_isolante_magnetique
+        }
+        # Small transverse seed; kinematic scan observes induction/decay vs Rm. #
+        initial_conditions { magnetic_field Champ_Uniforme 3 $bseed $bseed $bseed }
+    }
+
+    Postraitement
+    {
+        Sondes
+        {
+            sonde_P1 grav magnetic_field Periode 1e-2 Points 1 0. 0.206 0.
+            sonde_P2 grav magnetic_field Periode 1e-2 Points 1 0. 0.206 0.109
+            sonde_P3 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 -0.109
+            sonde_P4 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 0.109
+            sonde_P5 grav magnetic_field Periode 1e-2 Points 1 -0.206 0. 0.
+            sonde_E  grav energie_magnetique Periode 1e-2 Points 1 0. 0.206 0.
+            sonde_divB grav divergence_magnetique Periode 1e-2 Points 1 0. 0.206 0.
+        }
+        Definition_champs
+        {
+            b2_elem Transformation
+            {
+                methode formule expression 1 magnetic_field_x*magnetic_field_x+magnetic_field_y*magnetic_field_y+magnetic_field_z*magnetic_field_z
+                localisation elem
+                source refChamp { Pb_champ pb magnetic_field }
+            }
+        }
+        Probes
+        {
+            b2_integral b2_elem Periode 1e-2 integrale
+        }
+        format lata champs binaire dt_post 0.1
+        {
+            magnetic_field
+            energie_magnetique
+            divergence_magnetique
+        }
+    }
+}
+
+Solve pb
