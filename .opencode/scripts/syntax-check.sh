@@ -29,7 +29,7 @@ file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
 db="$repo_root/compile_commands.json"
 # Prefer the per-build compile database -- the exact flags the module was
 # compiled with -- over the (stale) platform snapshot in the repo root.
-build_db="$(ls -t "$repo_root"/build/src/exec*/compile_commands.json 2>/dev/null | head -1)"
+build_db="$(ls -t "$repo_root"/build/src/exec*/compile_commands.json 2>/dev/null | head -1 || true)"
 [[ -n "$build_db" ]] && db="$build_db"
 [[ -f "$db" ]] || { echo "error: compile_commands.json not found at $db" >&2; exit 2; }
 
