@@ -13,7 +13,7 @@
 #include <Process.h>
 #include <cmath>
 
-Implemente_instanciable(Champ_Fonc_MHD, "Champ_Fonc_MHD", Champ_Fonc_Elem_PolyMAC_CDO);
+Implemente_instanciable(Champ_Fonc_MHD, "Champ_Fonc_MHD", Champ_Fonc_Elem_PolyMAC);
 
 /*! @brief Writes the object identity and name (standard TRUST I/O). */
 Sortie& Champ_Fonc_MHD::printOn(Sortie& s) const

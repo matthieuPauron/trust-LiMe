@@ -12,7 +12,7 @@
 
 Implemente_instanciable(Champ_Fonc_Eta_Turbulent,
                         "Champ_Fonc_Eta_Turbulent",
-                        Champ_Fonc_Elem_PolyMAC_CDO);
+                        Champ_Fonc_Elem_PolyMAC);
 // XD Champ_Fonc_Eta_Turbulent champ_don_base Champ_Fonc_Eta_Turbulent BRACE Turbulent magnetic diffusivity eta_t = C_mu*k^2/eps/Pm_t.
 
 void Champ_Fonc_Eta_Turbulent::configurer(const Convection_Diffusion_Magnetic_field& eqn,
@@ -57,7 +57,7 @@ void Champ_Fonc_Eta_Turbulent::mettre_a_jour(double tps)
       if (cf) cf->mettre_a_jour(tps);
     }
   calculer();
-  Champ_Fonc_Elem_PolyMAC_CDO::mettre_a_jour(tps);
+  Champ_Fonc_Elem_PolyMAC::mettre_a_jour(tps);
 }
 
 void Champ_Fonc_Eta_Turbulent::calculer()
@@ -119,10 +119,10 @@ void Champ_Fonc_Eta_Turbulent::calculer()
 
 Sortie& Champ_Fonc_Eta_Turbulent::printOn(Sortie& os) const
 {
-  return Champ_Fonc_Elem_PolyMAC_CDO::printOn(os);
+  return Champ_Fonc_Elem_PolyMAC::printOn(os);
 }
 
 Entree& Champ_Fonc_Eta_Turbulent::readOn(Entree& is)
 {
-  return Champ_Fonc_Elem_PolyMAC_CDO::readOn(is);
+  return Champ_Fonc_Elem_PolyMAC::readOn(is);
 }

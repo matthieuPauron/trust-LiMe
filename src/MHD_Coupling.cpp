@@ -50,8 +50,11 @@ bool mhd_iterate_time_step(Probleme_base& pb, bool& converged)
 
   // Enable flags so faire_un_pas_de_temps_eqn_base does not overwrite
   // passe (time derivative) or re-impose boundary conditions.
-  pb.schema_temps().set_skip_passe_update(true);
-  pb.schema_temps().set_skip_cond_lim(true);
+  // Requires kernel patch 0001 (skip_passe_update/skip_cond_lim) applied to
+  // TRUST. Commented out to allow building against pristine v1.9.9; couplage_fort
+  // Picard iteration needs the patch applied (see src/patch/MANIFEST.md).
+  // pb.schema_temps().set_skip_passe_update(true);
+  // pb.schema_temps().set_skip_cond_lim(true);
 
   DoubleTab b_prev = b_old;
   DoubleTab u_prev = u_old;
@@ -127,8 +130,8 @@ bool mhd_iterate_time_step(Probleme_base& pb, bool& converged)
     }
 
   // Disable flags.
-  pb.schema_temps().set_skip_passe_update(false);
-  pb.schema_temps().set_skip_cond_lim(false);
+  // pb.schema_temps().set_skip_passe_update(false);
+  // pb.schema_temps().set_skip_cond_lim(false);
 
   // Restore passe = old (final).
   const_cast<DoubleTab&>(eqb->inconnue().passe()) = b_old;

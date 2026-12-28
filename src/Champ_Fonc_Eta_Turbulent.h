@@ -18,13 +18,13 @@
 #ifndef Champ_Fonc_Eta_Turbulent_included
 #define Champ_Fonc_Eta_Turbulent_included
 
-#include <Champ_Fonc_Elem_PolyMAC_CDO.h>
+#include <Champ_Fonc_Elem_PolyMAC.h>
 #include <TRUST_Ref.h>
 
 class Champ_base;
 class Convection_Diffusion_Magnetic_field;
 
-class Champ_Fonc_Eta_Turbulent : public Champ_Fonc_Elem_PolyMAC_CDO
+class Champ_Fonc_Eta_Turbulent : public Champ_Fonc_Elem_PolyMAC
 {
   Declare_instanciable(Champ_Fonc_Eta_Turbulent);
 

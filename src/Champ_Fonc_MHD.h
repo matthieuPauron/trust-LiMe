@@ -18,7 +18,7 @@
  * generic Gradient post-processor rejects PolyMAC element fields), so the
  * module reconstructs it itself.
  *
- * The class derives from Champ_Fonc_Elem_PolyMAC_CDO — the canonical P0
+ * The class derives from Champ_Fonc_Elem_PolyMAC — the canonical P0
  * element storage of the PolyMAC family — so the field is element-localised,
  * like the magnetic unknown itself.
  ****************************************************************************/
@@ -26,7 +26,7 @@
 #ifndef Champ_Fonc_MHD_included
 #define Champ_Fonc_MHD_included
 
-#include <Champ_Fonc_Elem_PolyMAC_CDO.h>
+#include <Champ_Fonc_Elem_PolyMAC.h>
 #include <Motcle.h>
 #include <TRUST_Ref.h>
 
@@ -34,9 +34,9 @@ class Convection_Diffusion_Magnetic_field;
 
 /*! @brief Element field computed on demand from the magnetic equation.
  *
- *  @sa Champ_Fonc_Elem_PolyMAC_CDO, Convection_Diffusion_Magnetic_field
+ *  @sa Champ_Fonc_Elem_PolyMAC, Convection_Diffusion_Magnetic_field
  */
-class Champ_Fonc_MHD : public Champ_Fonc_Elem_PolyMAC_CDO
+class Champ_Fonc_MHD : public Champ_Fonc_Elem_PolyMAC
 {
   Declare_instanciable(Champ_Fonc_MHD);
 

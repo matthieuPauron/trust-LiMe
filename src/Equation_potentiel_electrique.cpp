@@ -259,7 +259,7 @@ void Equation_potentiel_electrique::build_bc_tables()
         {
           const Dirichlet& dir = ref_cast(Dirichlet, cl);
           // Use champ_front values (uniform or per-face)
-          const DoubleTab& vals = dir.val_imp(schema_temps().temps_courant());
+          const DoubleTab& vals = dir.tab_val_imp(schema_temps().temps_courant());
           for (int k = 0; k < nb_faces_bord; k++)
             {
               const int f = fvf.num_face(k);
@@ -273,7 +273,7 @@ void Equation_potentiel_electrique::build_bc_tables()
       else if (sub_type(Electrode_flux, cl))
         {
           const Dirichlet& dir = ref_cast(Dirichlet, cl);
-          const DoubleTab& vals = dir.val_imp(schema_temps().temps_courant());
+          const DoubleTab& vals = dir.tab_val_imp(schema_temps().temps_courant());
           for (int k = 0; k < nb_faces_bord; k++)
             {
               const int f = fvf.num_face(k);

@@ -25,7 +25,7 @@
  * tension_magnetique / rotationnel_magnetique / courant_magnetique
  * post-treatment fields and by tests/UnitTests.
  *
- * Assembly follows the kernel Terme_Boussinesq_PolyMAC_CDO_Face structure
+ * Assembly follows the kernel Terme_Boussinesq_PolyMAC_Face structure
  * for the PolyMAC family: the face block of the face-based velocity unknown
  * receives the normal projection of the force weighted by the upstream
  * entrelace volumes and the face porosity, and — for PolyMAC_MPFA

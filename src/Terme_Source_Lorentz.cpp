@@ -26,7 +26,7 @@ Implemente_instanciable(Terme_Source_Lorentz, "force_lorentz_Face_PolyMAC_CDO", 
 // unknown class (Discretisation_base::get_name_of_type_for): on Polymac_p0
 // the NS unknown is Champ_Face_PolyMAC_MPFA, so the data-file keyword
 // 'force_lorentz' resolves to 'force_lorentz_Face_PolyMAC_MPFA'.  Register
-// the whole PolyMAC family, like Terme_Boussinesq_PolyMAC_CDO_Face.
+// the whole PolyMAC family, like Terme_Boussinesq_PolyMAC_Face.
 Add_synonym(Terme_Source_Lorentz, "force_lorentz_Face_PolyMAC_MPFA");
 Add_synonym(Terme_Source_Lorentz, "force_lorentz_Face_PolyMAC_HFV");
 Add_synonym(Terme_Source_Lorentz, "force_lorentz_VEF_P1NC");
@@ -140,7 +140,7 @@ void Terme_Source_Lorentz::associer_domaines(const Domaine_dis_base& domaine_dis
  *  Per-element force (lagged b):  F_e = (curl b_e x b_e) / mu0 / rho_e,
  *  with curl b from the Green-Gauss element gradient of b.  The force is
  *  then projected on the velocity unknown following the kernel
- *  Terme_Boussinesq_PolyMAC_CDO_Face structure:
+ *  Terme_Boussinesq_PolyMAC_Face structure:
  *
  *   - face block: secmem(f) += (F_e . n_f) / S_f * Vf_d(f,i) * poro_f(f)
  *     for each adjacent element e (both upstream and downstream, as in the
