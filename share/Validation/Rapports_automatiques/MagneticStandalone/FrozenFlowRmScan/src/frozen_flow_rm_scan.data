@@ -1,0 +1,110 @@
+# P1 skeleton (no run): frozen-flow kinematic Rm-scan.
+# Kinematic induction only (Pb_Induction): velocity is prescribed/frozen,
+# no Navier-Stokes coupling. Scan magnetic Reynolds number Rm = U * L / eta
+# by varying eta (or U) while keeping the flow fixed.
+#
+# Placeholders (injected by notebook/script): $nx, $ny, $eta, $u0, $tmax, $dt
+# Suggested scan: eta in {1e-1, 1e-2, 1e-3} with U=1, L=1 => Rm in {10,100,1000}.
+#
+# Sequential by default (one rank). Promote to parallel only with the
+# parallel_ok markers and a documented justification.
+
+dimension 2
+Pb_Induction pb
+Domaine dom
+
+# BEGIN MESH #
+Mailler dom
+{
+    Pave pave
+    {
+        Origine              0.  0.
+        Nombre_de_Noeuds     $nx $ny
+        Longueurs            1.  1.
+    }
+    {
+        Bord gauche   X = 0.    0. <= Y <= 1.
+        Bord droite   X = 1.    0. <= Y <= 1.
+        Bord bas      Y = 0.    0. <= X <= 1.
+        Bord haut     Y = 1.    0. <= X <= 1.
+    }
+}
+# END MESH #
+
+Polymac_p0 dis
+
+Associate pb dom
+
+Schema_Euler_Implicite sch
+Read sch
+{
+    tinit 0.
+    tmax $tmax
+    dt_max $dt
+    facsec 1e6
+    facsec_max 1e6
+    solveur implicite { solveur petsc cli { } }
+}
+
+Associate pb sch
+Discretize pb dis
+
+Read pb
+{
+    nb_composantes 2
+    fluide_incompressible
+    {
+        mu      Champ_Uniforme 1 1.0
+        rho     Champ_Uniforme 1 1.0
+        lambda  Champ_Uniforme 1 1.0
+        Cp      Champ_Uniforme 1 1.0
+        beta_th Champ_Uniforme 1 0.0
+    }
+
+    Convection_Diffusion_Magnetic_field
+    {
+        # Rm = U*L/eta; scan eta (or U) across runs. #
+        diffusivite_magnetique Champ_Uniforme 1 $eta
+
+        # Frozen kinematic flow (prescribed, no NS solve). #
+        # Cellular roll: divergence-free, u.n = 0 on box boundaries. #
+        vitesse_magnetique Champ_Fonc_xyz dom 2 $u0*sin(pi*x)*cos(pi*y) -$u0*cos(pi*x)*sin(pi*y)
+
+        diffusion  { }
+        convection { amont }
+
+        boundary_conditions
+        {
+            gauche  paroi_conductrice_magnetique
+            droite  paroi_conductrice_magnetique
+            bas     paroi_conductrice_magnetique
+            haut    paroi_conductrice_magnetique
+        }
+        # Small transverse seed; kinematic scan observes induction/decay vs Rm. #
+        initial_conditions { magnetic_field Champ_Fonc_xyz dom 2 1e-4*sin(pi*y) 0. }
+    }
+
+    Postraitement
+    {
+        Sondes
+        {
+            sonde_bx_center grav magnetic_field_x Periode 1e-6 Points 1 0.5 0.5
+            sonde_by_center grav magnetic_field_y Periode 1e-6 Points 1 0.5 0.5
+        }
+        Definition_champs
+        {
+            b2_elem Transformation
+            {
+                methode formule expression 1 magnetic_field_x*magnetic_field_x+magnetic_field_y*magnetic_field_y
+                localisation elem
+                source refChamp { Pb_champ pb magnetic_field }
+            }
+        }
+        Probes
+        {
+            b2_integral b2_elem Periode 1e-6 integrale
+        }
+    }
+}
+
+Solve pb
