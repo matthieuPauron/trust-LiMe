@@ -4,6 +4,7 @@
 
 #include <Terme_Source_Lorentz.h>
 #include <Convection_Diffusion_Magnetic_field.h>
+#include <Equation_potentiel_electrique.h>
 #include <MHD_posttraitement_kernel.h>
 #include <Domaine_PolyMAC_CDO.h>
 #include <Domaine_PolyMAC_MPFA.h>
@@ -78,19 +79,21 @@ int Terme_Source_Lorentz::lire_motcle_non_standard(const Motcle& mot, Entree& is
 }
 
 /*! @brief Effective magnetic permeability: the local `mu0` keyword when
- *         given, else the magnetic equation's own mu0.
+ *         given, else the magnetic equation's own mu0 (or 1 for pure ohmic path).
  */
 double Terme_Source_Lorentz::mu0() const
 {
-  return mu0_ > 0 ? mu0_ : eq_magnetic_->mu0();
+  if (mu0_ > 0) return mu0_;
+  if (eq_magnetic_) return eq_magnetic_->mu0();
+  return 1.;
 }
 
-/*! @brief Locate the magnetic equation of the hosting problem.
+/*! @brief Locate the magnetic and/or ohmic-potential equation of the hosting problem.
  *
- *  Same pattern as Terme_Boussinesq_base::associer_pb(): walk the problem's
- *  equations and keep the one of type Convection_Diffusion_Magnetic_field
- *  (the unknown is named "magnetic_field").  The source refuses to attach to
- *  a problem without a magnetic equation.
+ *  Induction path: uses Convection_Diffusion_Magnetic_field (curl b x b / mu0).
+ *  Ohmic path: uses Equation_potentiel_electrique (J_ohm x B_imposed).
+ *  When both are present the ohmic path is preferred if it has a solution,
+ *  since it carries the actual DC conduction current.
  */
 void Terme_Source_Lorentz::associer_pb(const Probleme_base& pb)
 {
@@ -104,13 +107,18 @@ void Terme_Source_Lorentz::associer_pb(const Probleme_base& pb)
           ok = 1;
           eq_magnetic_ = ref_cast(Convection_Diffusion_Magnetic_field, eqn);
         }
+      if (sub_type(Equation_potentiel_electrique, eqn))
+        {
+          ok = 1;
+          eq_ohm_ = ref_cast(Equation_potentiel_electrique, eqn);
+        }
     }
   if (!ok)
     {
       Cerr << "Error in Terme_Source_Lorentz::associer_pb: the 'force_lorentz' source" << finl;
-      Cerr << "requires a Convection_Diffusion_Magnetic_field equation in the same" << finl;
-      Cerr << "problem, but problem " << pb.le_nom() << " of type " << pb.que_suis_je() << finl;
-      Cerr << "has none. Add the magnetic equation to the Pb_MHD / Pb_MHD_Turbulent problem block." << finl;
+      Cerr << "requires a Convection_Diffusion_Magnetic_field or Equation_potentiel_electrique" << finl;
+      Cerr << "equation in the same problem, but problem " << pb.le_nom() << " of type " << pb.que_suis_je() << finl;
+      Cerr << "has none." << finl;
       Process::exit();
     }
 }
@@ -137,56 +145,86 @@ void Terme_Source_Lorentz::associer_domaines(const Domaine_dis_base& domaine_dis
 
 /*! @brief Adds the Lorentz force per unit mass to the momentum second member.
  *
- *  Per-element force (lagged b):  F_e = (curl b_e x b_e) / mu0 / rho_e,
- *  with curl b from the Green-Gauss element gradient of b.  The force is
- *  then projected on the velocity unknown following the kernel
- *  Terme_Boussinesq_PolyMAC_Face structure:
+ *  Induction path (default): F_e = (curl b_e x b_e) / mu0 / rho_e.
+ *  Ohmic path (when Equation_potentiel_electrique is present with a solution):
+ *  F_e = (J_ohm_e x B) / rho_e, with J_ohm reconstructed from the solved
+ *  potential and B the imposed/declared magnetic field of the potential eq.
  *
- *   - face block: secmem(f) += (F_e . n_f) / S_f * Vf_d(f,i) * poro_f(f)
- *     for each adjacent element e (both upstream and downstream, as in the
- *     kernel source);
- *   - element block (PolyMAC_MPFA auxiliary velocity variables only):
- *     secmem(nf_tot + dim*e + d) += F_e(d) * poro_e(e) * V_e;
- *   - for MPFA, faces with a Dirichlet velocity CL (fcl(f,0) >= 2) are
- *     skipped in the face block (their momentum equation is replaced by the
- *     CL; the element block carries the force).
+ *  The force is projected on the velocity unknown following the kernel
+ *  Terme_Boussinesq_PolyMAC_Face structure (face block + MPFA element block).
  */
 void Terme_Source_Lorentz::ajouter_blocs(matrices_t matrices, DoubleTab& secmem,
                                          const tabs_t& semi_impl) const
 {
-  // VEF branch: face-based (P1NC) velocity unknown, no auxiliary element
-  // variables.  The force is computed per element (discretisation-independent)
-  // and distributed to the adjacent faces via the entrelace volumes.
+  const bool use_ohm = has_ohm_ && eq_ohm_->has_solution();
+
+  auto fill_force = [&](int ne, int D, const DoubleTab& rho, DoubleTrav& F)
+  {
+    const auto rho_elem = [&rho](int e) -> double
+    { return rho.dimension(0) == 1 ? rho(0, 0) : rho(e, 0); };
+    F.resize(ne, D);
+    F = 0.;
+
+    if (use_ohm)
+      {
+        const std::vector<double>& J = eq_ohm_->last_j_cell();
+        double B[3] = {0., 0., 0.};
+        if (!eq_ohm_->get_B_impose(B)) return;
+        for (int e = 0; e < ne; e++)
+          {
+            const std::size_t b0 = static_cast<std::size_t>(e) * static_cast<std::size_t>(D);
+            const double jx = (b0 + 0 < J.size()) ? J[b0 + 0] : 0.;
+            const double jy = (D > 1 && b0 + 1 < J.size()) ? J[b0 + 1] : 0.;
+            const double jz = (D > 2 && b0 + 2 < J.size()) ? J[b0 + 2] : 0.;
+            double fx = 0., fy = 0., fz = 0.;
+            if (D == 3)
+              {
+                fx = jy * B[2] - jz * B[1];
+                fy = jz * B[0] - jx * B[2];
+                fz = jx * B[1] - jy * B[0];
+              }
+            else // 2D: J in-plane, Bz out-of-plane gives in-plane force (jy*Bz, -jx*Bz)
+              {
+                fx =  jy * B[2];
+                fy = -jx * B[2];
+              }
+            const double irho = 1. / rho_elem(e);
+            F(e, 0) = fx * irho;
+            if (D > 1) F(e, 1) = fy * irho;
+            if (D > 2) F(e, 2) = fz * irho;
+          }
+        return;
+      }
+
+    // Induction path
+    if (!has_magnetic_) return;
+    const DoubleTab& b = eq_magnetic_->couplage_fort() ? eq_magnetic_->inconnue().futur()
+                         : eq_magnetic_->inconnue().valeurs();
+    const int nb_b = eq_magnetic_->nb_composantes();
+    DoubleTrav gb;
+    eq_magnetic_->gradient_b_elements(gb);
+    const double la_mu0 = mu0();
+    double w[3] = { 0., 0., 0. }, s[3] = { 0., 0., 0. };
+    for (int e = 0; e < ne; e++)
+      {
+        mhd_curl_b(&gb(e, 0), D, w);
+        mhd_force_lorentz(w, &b(e, 0), nb_b, D, la_mu0, s);
+        const double irho = 1. / rho_elem(e);
+        for (int d = 0; d < D; d++)
+          F(e, d) = s[d] * irho;
+      }
+  };
+
+  // VEF branch
   if (is_vef_)
     {
       const Domaine_VEF& dom = le_dom_VEF_.valeur();
       const int D = dimension;
       const int ne = dom.nb_elem();
       const int nf = dom.nb_faces();
-
-      const DoubleTab& b = eq_magnetic_->couplage_fort() ? eq_magnetic_->inconnue().futur()
-                           : eq_magnetic_->inconnue().valeurs();
-      const int nb_b = eq_magnetic_->nb_composantes();
-      DoubleTrav gb;
-      eq_magnetic_->gradient_b_elements(gb);
-
       const DoubleTab& rho = equation().milieu().masse_volumique().valeurs();
-      const auto rho_elem = [&rho](int e) -> double
-      { return rho.dimension(0) == 1 ? rho(0, 0) : rho(e, 0); };
-
-      const double la_mu0 = mu0();
-      double w[3] = { 0., 0., 0. }, s[3] = { 0., 0., 0. };
-
-      DoubleTrav F(ne, D);
-      F = 0.;
-      for (int e = 0; e < ne; e++)
-        {
-          mhd_curl_b(&gb(e, 0), D, w);
-          mhd_force_lorentz(w, &b(e, 0), nb_b, D, la_mu0, s);
-          const double irho = 1. / rho_elem(e);
-          for (int d = 0; d < D; d++)
-            F(e, d) = s[d] * irho;
-        }
+      DoubleTrav F;
+      fill_force(ne, D, rho, F);
 
       const IntTab& f_e = dom.face_voisins();
       const DoubleVect& vol_entrelaces = dom.volumes_entrelaces();
@@ -213,33 +251,9 @@ void Terme_Source_Lorentz::ajouter_blocs(matrices_t matrices, DoubleTab& secmem,
   const int nf_tot = dom.nb_faces_tot();
   const bool mpfa = sub_type(Domaine_PolyMAC_MPFA, dom);
 
-  // Magnetic field: in strong-coupling mode read the latest (futur) values
-  // so the Lorentz force uses the updated field within the Picard sweep.
-  const DoubleTab& b = eq_magnetic_->couplage_fort() ? eq_magnetic_->inconnue().futur()
-                       : eq_magnetic_->inconnue().valeurs();
-  const int nb_b = eq_magnetic_->nb_composantes();
-  DoubleTrav gb;
-  eq_magnetic_->gradient_b_elements(gb);
-
-  // Fluid density (uniform or per-element layouts both accepted).
   const DoubleTab& rho = equation().milieu().masse_volumique().valeurs();
-  const auto rho_elem = [&rho](int e) -> double
-  { return rho.dimension(0) == 1 ? rho(0, 0) : rho(e, 0); };
-
-  const double la_mu0 = mu0();
-  double w[3] = { 0., 0., 0. }, s[3] = { 0., 0., 0. };
-
-  // Per-element force per unit mass.
-  DoubleTrav F(ne, D);
-  F = 0.;
-  for (int e = 0; e < ne; e++)
-    {
-      mhd_curl_b(&gb(e, 0), D, w);
-      mhd_force_lorentz(w, &b(e, 0), nb_b, D, la_mu0, s);
-      const double irho = 1. / rho_elem(e);
-      for (int d = 0; d < D; d++)
-        F(e, d) = s[d] * irho;
-    }
+  DoubleTrav F;
+  fill_force(ne, D, rho, F);
 
   // Geometric / porosity data.
   const IntTab& f_e = dom.face_voisins();

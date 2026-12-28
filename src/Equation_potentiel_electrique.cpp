@@ -22,6 +22,7 @@
 #include <Champ_Don_base.h>
 #include <Champ_Inc_base.h>
 #include <Champ_Fonc_base.h>
+#include <Champ_Fonc_Elem_PolyMAC.h>
 #include <MD_Vector_tools.h>
 #include <Matrix_tools.h>
 #include <Array_tools.h>
@@ -89,6 +90,26 @@ const Champ_Don_base& Equation_potentiel_electrique::champ_sigma() const
   return sigma_.valeur();
 }
 
+bool Equation_potentiel_electrique::get_B_impose(double B[3]) const
+{
+  if (B_impose_set_)
+    {
+      B[0] = B_impose_[0];
+      B[1] = B_impose_[1];
+      B[2] = B_impose_[2];
+      return true;
+    }
+  if (champ_B_)
+    {
+      const DoubleTab& bv = champ_B_->valeurs();
+      const int dim = Objet_U::dimension;
+      for (int d = 0; d < 3; d++) B[d] = 0.;
+      for (int d = 0; d < dim && d < bv.dimension(1); d++) B[d] = bv(0, d);
+      return true;
+    }
+  return false;
+}
+
 void Equation_potentiel_electrique::discretiser()
 {
   const Discret_Thyd& dis = ref_cast(Discret_Thyd, discretisation());
@@ -118,6 +139,9 @@ void Equation_potentiel_electrique::completer()
   if (sigma_) champs_compris_.ajoute_champ(sigma_.valeur());
   if (vitesse_imposee_) champs_compris_.ajoute_champ(vitesse_imposee_.valeur());
   if (champ_B_) champs_compris_.ajoute_champ(champ_B_.valeur());
+  // Create post-treatment fields eagerly so post-processing can find them.
+  creer_champ(Motcle("courant_ohmique"));
+  creer_champ(Motcle("puissance_joule"));
 }
 
 DoubleTab& Equation_potentiel_electrique::derivee_en_temps_inco(DoubleTab& derivee)
@@ -369,8 +393,7 @@ void Equation_potentiel_electrique::resoudre_potentiel()
     for (int j = 0; j < nfe; j++) ef_flat[static_cast<std::size_t>(e) * nfe + j] = elem_faces(e, j);
 
   fill_sigma_cells(sigma_cell_);
-  std::vector<double> emf_cell;
-  fill_emf_cells(emf_cell);
+  fill_emf_cells(last_emf_cell_);
   build_bc_tables();
 
   const std::vector<double> face_dist = build_face_dist(dvf);
@@ -379,7 +402,7 @@ void Equation_potentiel_electrique::resoudre_potentiel()
   tau_face_ = tau;
 
   std::vector<double> emf_flux;
-  Ohm_potential_kernel::emf_face_flux(ne_tot, dim, nf, fv_flat, fn_flat, sigma_cell_, emf_cell, emf_flux);
+  Ohm_potential_kernel::emf_face_flux(ne_tot, dim, nf, fv_flat, fn_flat, sigma_cell_, last_emf_cell_, emf_flux);
   emf_flux_ = emf_flux;
 
   std::vector<std::vector<std::pair<int, double>>> rows;
@@ -433,16 +456,91 @@ void Equation_potentiel_electrique::resoudre_potentiel()
   for (int e = 0; e < ne_tot && e < vals.dimension_tot(0); e++) phi_cell_[static_cast<std::size_t>(e)] = vals(e, 0);
 
   Ohm_potential_kernel::face_currents(nf, fv_flat, fn_flat, phi_cell_, tau, bc_type_, bc_value_, emf_flux, last_face_current_);
+
+  // Reconstruct cell J and Joule heating for post-treatment / Lorentz coupling.
+  const DoubleVect& volumes = dvf.volumes();
+  std::vector<double> vol_flat(static_cast<std::size_t>(ne_tot), 0.);
+  for (int e = 0; e < ne_tot && e < volumes.size_array(); e++) vol_flat[static_cast<std::size_t>(e)] = volumes(e);
+
+  std::vector<double> grad_phi;
+  Ohm_potential_kernel::gradient_elements(ne_tot, ne_tot, dim, nfe, vol_flat, fv_flat, ef_flat, fn_flat,
+                                          phi_cell_, bc_type_, bc_value_, grad_phi);
+  Ohm_potential_kernel::current_density_elements(ne_tot, dim, sigma_cell_, grad_phi, last_emf_cell_, j_cell_);
+  Ohm_potential_kernel::joule_heating_elements(ne_tot, dim, sigma_cell_, j_cell_, q_joule_cell_);
+
+  update_post_fields();
+
   solution_ready_ = true;
   matrice_assembled_ = true;
 }
 
+void Equation_potentiel_electrique::update_post_fields()
+{
+  const Domaine_VF& dvf = ref_cast(Domaine_VF, domaine_dis());
+  const int ne = dvf.nb_elem();
+  const int dim = Objet_U::dimension;
+
+  if (champs_compris_.has_champ(Motcle("courant_ohmique")))
+    {
+      DoubleTab& v = ch_courant_ohmique_->valeurs();
+      for (int e = 0; e < ne && e < v.dimension(0); e++)
+        for (int d = 0; d < dim; d++)
+          v(e, d) = (static_cast<std::size_t>(e) * dim + d < j_cell_.size()) ? j_cell_[static_cast<std::size_t>(e) * dim + d] : 0.;
+      v.echange_espace_virtuel();
+      ch_courant_ohmique_->changer_temps(schema_temps().temps_courant());
+    }
+  if (champs_compris_.has_champ(Motcle("puissance_joule")))
+    {
+      DoubleTab& v = ch_puissance_joule_->valeurs();
+      for (int e = 0; e < ne && e < v.dimension(0); e++)
+        v(e, 0) = (static_cast<std::size_t>(e) < q_joule_cell_.size()) ? q_joule_cell_[static_cast<std::size_t>(e)] : 0.;
+      v.echange_espace_virtuel();
+      ch_puissance_joule_->changer_temps(schema_temps().temps_courant());
+    }
+}
+
 void Equation_potentiel_electrique::creer_champ(const Motcle& motlu)
 {
-  if (motlu == "courant_ohmique" || motlu == "puissance_joule")
+  const Domaine_VF& dvf = ref_cast(Domaine_VF, domaine_dis());
+  const int ne = dvf.nb_elem();
+  const int dim = Objet_U::dimension;
+
+  if (motlu == "courant_ohmique")
     {
-      // Lazy creation placeholder: actual fields would be Champ_Fonc over elements.
-      // Not fully implemented in this slice; creation on demand is deferred.
+      if (!champs_compris_.has_champ(Motcle("courant_ohmique")))
+        {
+          ch_courant_ohmique_.typer("Champ_Fonc_Elem_PolyMAC");
+          Champ_Fonc_Elem_PolyMAC& f = ref_cast(Champ_Fonc_Elem_PolyMAC, ch_courant_ohmique_.valeur());
+          f.associer_domaine_dis_base(domaine_dis());
+          f.nommer("courant_ohmique");
+          f.fixer_nature_du_champ(Nature_du_champ::vectoriel);
+          f.fixer_nb_comp(dim);
+          f.fixer_nb_valeurs_nodales(ne);
+          f.fixer_unite("A/m2");
+          f.changer_temps(schema_temps().temps_courant());
+          f.valeurs() = 0.;
+          champs_compris_.ajoute_champ(ch_courant_ohmique_.valeur());
+        }
+      update_post_fields();
+      return;
+    }
+  if (motlu == "puissance_joule")
+    {
+      if (!champs_compris_.has_champ(Motcle("puissance_joule")))
+        {
+          ch_puissance_joule_.typer("Champ_Fonc_Elem_PolyMAC");
+          Champ_Fonc_Elem_PolyMAC& f = ref_cast(Champ_Fonc_Elem_PolyMAC, ch_puissance_joule_.valeur());
+          f.associer_domaine_dis_base(domaine_dis());
+          f.nommer("puissance_joule");
+          f.fixer_nature_du_champ(Nature_du_champ::scalaire);
+          f.fixer_nb_comp(1);
+          f.fixer_nb_valeurs_nodales(ne);
+          f.fixer_unite("W/m3");
+          f.changer_temps(schema_temps().temps_courant());
+          f.valeurs() = 0.;
+          champs_compris_.ajoute_champ(ch_puissance_joule_.valeur());
+        }
+      update_post_fields();
       return;
     }
   Equation_base::creer_champ(motlu);
@@ -450,21 +548,30 @@ void Equation_potentiel_electrique::creer_champ(const Motcle& motlu)
 
 bool Equation_potentiel_electrique::has_champ(const Motcle& nom, OBS_PTR(Champ_base)& ref_champ) const
 {
-  if (nom == "courant_ohmique" && (bool)ch_courant_ohmique_) { ref_champ = ch_courant_ohmique_; return true; }
-  if (nom == "puissance_joule" && (bool)ch_puissance_joule_) { ref_champ = ch_puissance_joule_; return true; }
+  if (nom == "courant_ohmique" || nom == "puissance_joule")
+    {
+      if (!champs_compris_.has_champ(nom))
+        const_cast<Equation_potentiel_electrique*>(this)->creer_champ(nom);
+      if (champs_compris_.has_champ(nom))
+        { ref_champ = champs_compris_.get_champ(nom); return true; }
+    }
   return Equation_base::has_champ(nom, ref_champ);
 }
 
 bool Equation_potentiel_electrique::has_champ(const Motcle& nom) const
 {
-  if (nom == "courant_ohmique" || nom == "puissance_joule") return false;
+  if (nom == "courant_ohmique" || nom == "puissance_joule") return true;
   return Equation_base::has_champ(nom);
 }
 
 const Champ_base& Equation_potentiel_electrique::get_champ(const Motcle& nom) const
 {
-  if (nom == "courant_ohmique" && (bool)ch_courant_ohmique_) return ch_courant_ohmique_.valeur();
-  if (nom == "puissance_joule" && (bool)ch_puissance_joule_) return ch_puissance_joule_.valeur();
+  if (nom == "courant_ohmique" || nom == "puissance_joule")
+    {
+      if (!champs_compris_.has_champ(nom))
+        const_cast<Equation_potentiel_electrique*>(this)->creer_champ(nom);
+      return champs_compris_.get_champ(nom);
+    }
   return Equation_base::get_champ(nom);
 }
 
