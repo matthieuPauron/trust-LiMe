@@ -27,8 +27,9 @@ Any extra argument is forwarded to the test binary, so the usual gtest flags
 (--gtest_filter, --gtest_list_tests, ...) work.
 
 --arith-only builds unit_induction_kernel.cpp,
-unit_mhd_posttraitement_kernel.cpp, unit_magnetic_turbulence_kernel.cpp, and
-unit_correction_divergence_kernel.cpp alone. The arithmetic kernels need
+unit_mhd_posttraitement_kernel.cpp, unit_magnetic_turbulence_kernel.cpp,
+unit_correction_divergence_kernel.cpp, and unit_ohm_potential_kernel.cpp
+alone. The arithmetic kernels need
 nothing but the TRUST array type, so they run as soon as the micro + numeric
 kernels exist (make micro_kernel_semi_optim numeric_kernel_semi_optim). The other suites
 instantiate Convection_Diffusion_Magnetic_field,

@@ -92,7 +92,8 @@ if [[ "$mode" == "arith" ]]; then
   test_sources=(tests/UnitTests/unit_induction_kernel.cpp
                 tests/UnitTests/unit_mhd_posttraitement_kernel.cpp
                 tests/UnitTests/unit_magnetic_turbulence_kernel.cpp
-                tests/UnitTests/unit_correction_divergence_kernel.cpp)
+                tests/UnitTests/unit_correction_divergence_kernel.cpp
+                tests/UnitTests/unit_ohm_potential_kernel.cpp)
   module_sources=()
   main_source=tests/UnitTests/main_gtest_lite.cpp
 else
