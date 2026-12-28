@@ -1585,6 +1585,22 @@ module `f84655f` + probe, kernel v1.9.8-4-g55f3d2b1c3, binary
   read*, before any discretisation, so whether `Pb_MHD_Turbulent` +
   `Navier_Stokes_turbulent` would solve on PolyMAC once re-parented remains
   untested.
+- **Prerequisite scoping for that gap (2026-12-28, P2.2 item 54,
+  `~/.orca/bots/limebot/reports/p2-2-wall-law-scope-20261228.md`)**: the
+  blocker re-verified at source on both tags (typer concatenation
+  `Turbulence_paroi_base.cpp:78-87` v1.9.8 / `:81-90` v1.9.9; primary keyword
+  before `|` wins, `Type_info.cpp:233`; zero `_PolyMAC_*` registrations in
+  kernel v1.9.8/v1.9.9, TrioCFD, or the module). Minimal unblock is a ~40-line
+  no-op class `Paroi_negligeable_PolyMAC` on keyword `negligeable_PolyMAC_MPFA`
+  mirroring `Paroi_negligeable_EF.cpp:18-27` (interface-only: RANS K_Eps never
+  calls `calculer_hyd`, PolyMAC MPFA diffusion ops never read `loi_paroi()`,
+  and the experiment has no fixed walls). Owner call: land it as kernel patch
+  #0005 (new files in top-level `src/PolyMAC_family/` need no CMakeLists edit —
+  v1.9.8 build is scan-based, v1.9.9 already globs that dir at
+  `src/CMakeLists.txt:232`); three hardcoded `negligeable_VEF/VDF` name checks
+  in TrioCFD K-Eps guards (`Modele_turbulence_hyd_K_Eps.cpp:120,297`) silently
+  miss the new name — harmless for constant C_mu, listed for the patch
+  rationale.
 
 ## 24. v1.9.9 leverage audit: tracer, triple correlation, Dense_algebra, PCH/thin-ar (2026-12-28, P2.3 / item 52)
 
