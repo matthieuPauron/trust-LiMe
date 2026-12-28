@@ -43,7 +43,7 @@
 
 class Convection_Diffusion_Magnetic_field;
 class Equation_potentiel_electrique;
-class Domaine_PolyMAC_CDO;
+class Domaine_PolyMAC_base;
 class Domaine_VEF;
 class Domaine_Cl_VEF;
 class Domaine_Cl_PolyMAC_family;
@@ -105,7 +105,7 @@ protected:
   // The magnetic equation solved by the same problem (observed, not owned).
   OBS_PTR(Convection_Diffusion_Magnetic_field) eq_magnetic_;
   OBS_PTR(Equation_potentiel_electrique) eq_ohm_;
-  OBS_PTR(Domaine_PolyMAC_CDO) le_dom_PolyMAC_;
+  OBS_PTR(Domaine_PolyMAC_base) le_dom_PolyMAC_;
   OBS_PTR(Domaine_Cl_PolyMAC_family) le_dom_Cl_PolyMAC_;
   OBS_PTR(Domaine_VEF) le_dom_VEF_;
   OBS_PTR(Domaine_Cl_VEF) le_dom_Cl_VEF_;

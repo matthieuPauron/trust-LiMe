@@ -42,7 +42,7 @@ Implemente_instanciable(Equation_potentiel_electrique, "Equation_potentiel_elect
 // XD attr vitesse_hydraulique rien vitesse_hydraulique 1 Bind the transporting velocity to the Navier-Stokes velocity unknown.
 // XD attr vitesse_imposee field_base vitesse_imposee 1 Imposed transporting velocity field.
 // XD attr champ_induit field_base champ_induit 1 Imposed magnetic induction field B.
-// XD attr champ_induit_impose listf champ_induit_impose 1 Constant imposed magnetic induction vector Bx By [Bz].
+// XD attr champ_induit_impose listf champ_induit_impose 1 Constant imposed magnetic induction vector Bx By Bz.
 
 Sortie& Equation_potentiel_electrique::printOn(Sortie& os) const { return Equation_base::printOn(os); }
 Entree& Equation_potentiel_electrique::readOn(Entree& is) { return Equation_base::readOn(is); }
@@ -63,8 +63,7 @@ int Equation_potentiel_electrique::lire_motcle_non_standard(const Motcle& mot, E
   if (mot == "vitesse_hydraulique") { vitesse_hydraulique_ = true; return 1; }
   if (mot == "champ_induit_impose")
     {
-      for (int d = 0; d < dimension; d++) is >> B_impose_[d];
-      if (dimension == 2) B_impose_[2] = 0.;
+      for (int d = 0; d < 3; d++) is >> B_impose_[d];
       B_impose_set_ = true;
       return 1;
     }
@@ -277,6 +276,7 @@ void Equation_potentiel_electrique::fill_emf_cells(std::vector<double>& emf) con
 #include <Electrode.h>
 #include <Electrode_flux.h>
 #include <Paroi_isolante_electrique.h>
+#include <Periodique.h>
 
 void Equation_potentiel_electrique::build_bc_tables()
 {
@@ -302,7 +302,7 @@ void Equation_potentiel_electrique::build_bc_tables()
               if (f < 0 || f >= nf_tot) continue;
               bc_type_[static_cast<std::size_t>(f)] = (int)Ohm_potential_kernel::BC_ELECTRODE_DIRICHLET;
               const double v = (vals.dimension_tot(0) == 1) ? vals(0, 0)
-                                : (k < vals.dimension_tot(0) ? vals(k, 0) : 0.);
+                               : (k < vals.dimension_tot(0) ? vals(k, 0) : 0.);
               bc_value_[static_cast<std::size_t>(f)] = v;
             }
         }
@@ -316,9 +316,13 @@ void Equation_potentiel_electrique::build_bc_tables()
               if (f < 0 || f >= nf_tot) continue;
               bc_type_[static_cast<std::size_t>(f)] = (int)Ohm_potential_kernel::BC_ELECTRODE_FLUX;
               const double v = (vals.dimension_tot(0) == 1) ? vals(0, 0)
-                                : (k < vals.dimension_tot(0) ? vals(k, 0) : 0.);
+                               : (k < vals.dimension_tot(0) ? vals(k, 0) : 0.);
               bc_value_[static_cast<std::size_t>(f)] = v;
             }
+        }
+      else if (sub_type(Periodique, cl))
+        {
+          // Periodic faces are paired by the mesh; leave as default (not insulating).
         }
       else
         {

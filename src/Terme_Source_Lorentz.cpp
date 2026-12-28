@@ -6,12 +6,13 @@
 #include <Convection_Diffusion_Magnetic_field.h>
 #include <Equation_potentiel_electrique.h>
 #include <MHD_posttraitement_kernel.h>
-#include <Domaine_PolyMAC_CDO.h>
+#include <Domaine_PolyMAC_base.h>
 #include <Domaine_PolyMAC_MPFA.h>
 #include <Domaine_VEF.h>
 #include <Domaine_Cl_VEF.h>
 #include <Domaine_Cl_PolyMAC_family.h>
-#include <Champ_Face_PolyMAC_CDO.h>
+#include <Champ_Face_PolyMAC_base.h>
+#include <Champ_Face_PolyMAC_MPFA.h>
 #include <Probleme_base.h>
 #include <Equation_base.h>
 #include <Milieu_base.h>
@@ -105,11 +106,13 @@ void Terme_Source_Lorentz::associer_pb(const Probleme_base& pb)
       if (sub_type(Convection_Diffusion_Magnetic_field, eqn))
         {
           ok = 1;
+          has_magnetic_ = true;
           eq_magnetic_ = ref_cast(Convection_Diffusion_Magnetic_field, eqn);
         }
       if (sub_type(Equation_potentiel_electrique, eqn))
         {
           ok = 1;
+          has_ohm_ = true;
           eq_ohm_ = ref_cast(Equation_potentiel_electrique, eqn);
         }
     }
@@ -138,7 +141,7 @@ void Terme_Source_Lorentz::associer_domaines(const Domaine_dis_base& domaine_dis
   else
     {
       is_vef_ = false;
-      le_dom_PolyMAC_ = ref_cast(Domaine_PolyMAC_CDO, domaine_dis);
+      le_dom_PolyMAC_ = ref_cast(Domaine_PolyMAC_base, domaine_dis);
       le_dom_Cl_PolyMAC_ = ref_cast(Domaine_Cl_PolyMAC_family, domaine_Cl_dis);
     }
 }
@@ -245,7 +248,7 @@ void Terme_Source_Lorentz::ajouter_blocs(matrices_t matrices, DoubleTab& secmem,
       return;
     }
 
-  const Domaine_PolyMAC_CDO& dom = le_dom_PolyMAC_.valeur();
+  const Domaine_PolyMAC_base& dom = le_dom_PolyMAC_.valeur();
   const int D = dimension;
   const int ne = dom.nb_elem_tot();
   const int nf_tot = dom.nb_faces_tot();
@@ -268,7 +271,7 @@ void Terme_Source_Lorentz::ajouter_blocs(matrices_t matrices, DoubleTab& secmem,
   // skip Dirichlet-velocity faces (fcl(f,0) >= 2), like the kernel source.
   const IntTab* fcl = nullptr;
   if (mpfa)
-    fcl = &ref_cast(Champ_Face_PolyMAC_CDO, equation().inconnue()).fcl();
+    fcl = &ref_cast(Champ_Face_PolyMAC_MPFA, equation().inconnue()).fcl();
 
   for (int f = 0; f < dom.nb_faces(); f++)
     {
@@ -290,4 +293,5 @@ void Terme_Source_Lorentz::ajouter_blocs(matrices_t matrices, DoubleTab& secmem,
     for (int e = 0; e < ne; e++)
       for (int d = 0; d < D; d++)
         secmem(nf_tot + D * e + d) += F(e, d) * pe(e) * ve(e);
+
 }
