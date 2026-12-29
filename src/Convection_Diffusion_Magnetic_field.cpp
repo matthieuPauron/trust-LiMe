@@ -34,6 +34,7 @@
 #include <Domaine_VF.h>
 #include <Domaine_Cl_dis_base.h>
 #include <MD_Vector_tools.h>
+#include <Solv_Petsc.h>
 
 Implemente_instanciable(Convection_Diffusion_Magnetic_field,
                         "Convection_Diffusion_Magnetic_field",
@@ -58,10 +59,9 @@ Implemente_instanciable(Convection_Diffusion_Magnetic_field,
 // XD attr correction_divergence rien correction_divergence OPT Opt-in per-step Hodge projection of b
 // XD attr modele_turbulence_magnetique rien modele_turbulence_magnetique OPT Independent magnetic k-epsilon turbulence model block.
 // XD_CONT enforcing Gauss' law (div b = 0) to solver tolerance. Block: correction_divergence {
-// XD_CONT solveur_divergence ... frequence_correction n seuil_divergence s methode_correction m }.
-// XD_CONT methode_correction: 'a_posteriori' (default: dense L assembly, +1e-12 relative diagonal
-// XD_CONT shift, cold phi) or 'matricielle_petsc' (sparse band-limited L, constant nullspace
-// XD_CONT declared on the PETSc matrix instead of shifted, warm-started phi, no regularization bias).
+// XD_CONT solveur_divergence ... frequence_correction n seuil_divergence s }.
+// XD_CONT PETSc-only sparse band-limited L = D.D^T assembly, constant nullspace declared on the
+// XD_CONT PETSc matrix (MatNullSpaceTest-verified), no diagonal regularization, warm-started phi.
 // XD attr vitesse_hydraulique rien vitesse_hydraulique OPT Two-way coupled mode: take the transporting
 // XD_CONT velocity u from the Navier_Stokes_standard equation of the same problem. Mutually exclusive
 // XD_CONT with vitesse_magnetique; requires Navier_Stokes_standard in the problem block.
@@ -170,6 +170,10 @@ int Convection_Diffusion_Magnetic_field::lire_motcle_non_standard(const Motcle& 
               Cerr << "Reading and typing of divergence solver : " << finl;
               is >> solveur_divergence_;
               Cerr << "Divergence solver type : " << solveur_divergence_->que_suis_je() << finl;
+              if (!sub_type(Solv_Petsc, solveur_divergence_.valeur()))
+                Process::exit("Convection_Diffusion_Magnetic_field: correction_divergence "
+                              "requires a PETSc solveur_divergence (e.g. solveur_divergence "
+                              "Petsc Gmres { precond diag { } }).");
               solveur_divergence_.nommer("solveur_divergence");
               solveur_divergence_lu_ = true;
             }
@@ -177,16 +181,6 @@ int Convection_Diffusion_Magnetic_field::lire_motcle_non_standard(const Motcle& 
             is >> frequence_correction_;
           else if (le_cas == "seuil_divergence")
             is >> seuil_divergence_;
-          else if (le_cas == "methode_correction")
-            {
-              is >> methode_correction_;
-              if (methode_correction_ != "a_posteriori" && methode_correction_ != "matricielle_petsc")
-                {
-                  Cerr << "Convection_Diffusion_Magnetic_field: methode_correction must be "
-                       << "'a_posteriori' or 'matricielle_petsc' (read: '" << methode_correction_ << "')." << finl;
-                  Process::exit();
-                }
-            }
           else
             {
               Cerr << "Unknown keyword in correction_divergence block: " << le_cas << finl;
@@ -194,8 +188,7 @@ int Convection_Diffusion_Magnetic_field::lire_motcle_non_standard(const Motcle& 
             }
           is >> le_cas;
         }
-      Cerr << "correction_divergence enabled (methode=" << methode_correction_
-           << ", freq=" << frequence_correction_
+      Cerr << "correction_divergence enabled (PETSc-only sparse L, freq=" << frequence_correction_
            << ", seuil=" << seuil_divergence_ << ")." << finl;
       return 1;
     }
@@ -247,7 +240,6 @@ void Convection_Diffusion_Magnetic_field::set_param(Param& param) const
   param.ajouter_non_std("correction_divergence", (this));
   param.ajouter("frequence_correction", &frequence_correction_);
   param.ajouter("seuil_divergence", &seuil_divergence_);
-  param.ajouter("methode_correction", &methode_correction_);
   // NOTE: `nb_composantes` is NOT an equation keyword: it must be known before
   // the equations are discretised, so it is read at the *problem* level by
   // Pb_MHD::readOn() (ahead of the medium) and pushed here via
@@ -1211,92 +1203,51 @@ void Convection_Diffusion_Magnetic_field::assembler_correction()
   for (int e = 0; e < ne_tot; e++)
     for (int j = 0; j < nfe; j++) ef_all[e*nfe+j] = elem_faces(e, j);
 
-  std::vector<double> L_flat;
-  const bool matricielle = (methode_correction_ == "matricielle_petsc");
-  if (matricielle)
+  // Band-limited sparse assembly: L(e,r) = sum_dof rows[e](dof).rows[r](dof).
+  // The nonzero pattern of row e only spans the columns of rows[e], so no
+  // dense ne x ne_tot table is materialized.
+  const int nb_dofs = ne_tot * nb_composantes();
+  Correction_Divergence_kernel::DivergenceRows rows;
+  Correction_Divergence_kernel::assemble_divergence_rows(
+    ne_tot, nb_composantes(), dim, nfe, vol_all, fv_flat, ef_all, fn_flat, rows,
+    bc_trace_type_, bc_trace_value_);
+  std::vector<Correction_Divergence_kernel::DivergenceRow> columns;
+  Correction_Divergence_kernel::transpose_columns(rows, nb_dofs, columns);
+
+  std::vector<std::map<int, double>> entries(ne);
+  for (int e = 0; e < ne; e++)
+    for (const auto& [dof, coeff_e] : rows[e])
+      for (const auto& [r, coeff_r] : columns[dof])
+        entries[e][r] += coeff_e * coeff_r;
+
+  Stencil stencil(0, 2);
+  for (int e = 0; e < ne; e++)
     {
-      // Band-limited sparse assembly: L(e,r) = sum_dof rows[e](dof).rows[r](dof).
-      // The nonzero pattern of row e only spans the columns of rows[e], so the
-      // dense ne x ne_tot table of the a_posteriori path is never materialized.
-      // The accumulation order matches assemble_L, so shared entries are
-      // bit-identical to the dense path.
-      const int nb_dofs = ne_tot * nb_composantes();
-      Correction_Divergence_kernel::DivergenceRows rows;
-      Correction_Divergence_kernel::assemble_divergence_rows(
-        ne_tot, nb_composantes(), dim, nfe, vol_all, fv_flat, ef_all, fn_flat, rows,
-        bc_trace_type_, bc_trace_value_);
-      std::vector<Correction_Divergence_kernel::DivergenceRow> columns;
-      Correction_Divergence_kernel::transpose_columns(rows, nb_dofs, columns);
-
-      std::vector<std::map<int, double>> entries(ne);
-      for (int e = 0; e < ne; e++)
-        for (const auto& [dof, coeff_e] : rows[e])
-          for (const auto& [r, coeff_r] : columns[dof])
-            entries[e][r] += coeff_e * coeff_r;
-
-      Stencil stencil(0, 2);
-      for (int e = 0; e < ne; e++)
-        {
-          stencil.append_line(e, e);
-          for (const auto& [r, value] : entries[e])
-            if (value != 0.)
-              stencil.append_line(e, r);
-        }
-      tableau_trier_retirer_doublons(stencil);
-      Matrix_tools::allocate_morse_matrix(ne, ne_tot, stencil, L_matrix_);
-      L_matrix_.sort_stencil();
-      for (int e = 0; e < ne; e++)
-        for (const auto& [r, value] : entries[e])
-          if (value != 0.)
-            L_matrix_(e, r) = value;
-
-      // Declare the constant mode as a candidate nullspace on the matrix:
-      // Solv_Petsc applies MatSetNullSpace/MatSetNearNullSpace and verifies it
-      // with MatNullSpaceTest (kernel warning fallback if the mode is not
-      // actually null).  For this operator the exact null mode of L = D D^T is
-      // the checkerboard parity field (unit test
-      // UniformGramHasParityNullModeNotConstantNullMode), and every null mode
-      // lies in null(D^T), so it is invisible to the corrected field; the
-      // right-hand side D b is orthogonal to it by construction.  The
-      // +1e-12 shift of the a_posteriori path therefore regularizes a
-      // direction that never changes b — it is dropped here without bias.
-      L_matrix_.set_has_constant_nullspace(true);
-      Cerr << "correction_divergence: methode matricielle_petsc - L assembled sparse "
-           << "(nnz = " << L_matrix_.nb_coeff() << "), nullspace declaration handed to "
-           << "PETSc for verification, no diagonal regularization." << finl;
+      stencil.append_line(e, e);
+      for (const auto& [r, value] : entries[e])
+        if (value != 0.)
+          stencil.append_line(e, r);
     }
-  else
-    {
-      Correction_Divergence_kernel::assemble_L(ne, ne_tot, nb_composantes(), dim, nfe,
-                                               vol_all, fv_flat, ef_all, fn_flat, nf, L_flat, bc_trace_type_);
+  tableau_trier_retirer_doublons(stencil);
+  Matrix_tools::allocate_morse_matrix(ne, ne_tot, stencil, L_matrix_);
+  L_matrix_.sort_stencil();
+  for (int e = 0; e < ne; e++)
+    for (const auto& [r, value] : entries[e])
+      if (value != 0.)
+        L_matrix_(e, r) = value;
 
-      // Fill the Matrice_Morse from the flat coefficients.
-      // Build the stencil from nonzero entries.
-      Stencil stencil(0, 2);
-      for (int e = 0; e < ne; e++)
-        {
-          // Preserve diagonal entries in the sparse pattern for regularization.
-          stencil.append_line(e, e);
-          for (int eb = 0; eb < ne_tot; eb++)
-            if (L_flat[e * ne_tot + eb] != 0.)
-              stencil.append_line(e, eb);
-        }
-      tableau_trier_retirer_doublons(stencil);
-      Matrix_tools::allocate_morse_matrix(ne, ne_tot, stencil, L_matrix_);
-      L_matrix_.sort_stencil();
-      for (int e = 0; e < ne; e++)
-        for (int eb = 0; eb < ne_tot; eb++)
-          if (L_flat[e * ne_tot + eb] != 0.)
-            L_matrix_(e, eb) = L_flat[e * ne_tot + eb];
-
-      // The cell-centred divergence can have redundant rows (e.g. on symmetric
-      // meshes). A tiny diagonal shift regularizes those null modes without
-      // materially changing the projected divergence.
-      double max_diagonal = 0.;
-      for (int e = 0; e < ne; e++) max_diagonal = std::max(max_diagonal, std::fabs(L_matrix_(e, e)));
-      const double regularization = 1.e-12 * max_diagonal;
-      for (int e = 0; e < ne; e++) L_matrix_(e, e) += regularization;
-    }
+  // Declare the constant mode as a candidate nullspace on the matrix:
+  // Solv_Petsc applies MatSetNullSpace/MatSetNearNullSpace and verifies it
+  // with MatNullSpaceTest (kernel warning fallback if the mode is not
+  // actually null).  For this operator the exact null mode of L = D D^T is
+  // the checkerboard parity field (unit test
+  // UniformGramHasParityNullModeNotConstantNullMode), and every null mode
+  // lies in null(D^T), so it is invisible to the corrected field; the
+  // right-hand side D b is orthogonal to it by construction.  No diagonal
+  // regularization is applied.
+  L_matrix_.set_has_constant_nullspace(true);
+  Cerr << "correction_divergence: PETSc-only sparse L assembled (nnz = " << L_matrix_.nb_coeff()
+       << "), nullspace declaration handed to PETSc for verification, no diagonal regularization." << finl;
   L_assembled_ = true;
 }
 
@@ -1396,20 +1347,16 @@ void Convection_Diffusion_Magnetic_field::corriger_divergence(DoubleTab& b)
   MD_Vector_tools::creer_tableau_distribue(inconnue().valeurs().get_md_vector(), secmem);
   for (int e = 0; e < ne; e++) secmem(e) = rhs[e];
 
-  const bool matricielle = (methode_correction_ == "matricielle_petsc");
   DoubleVect phi;
   MD_Vector_tools::creer_tableau_distribue(inconnue().valeurs().get_md_vector(), phi);
-  if (matricielle && phi_prec_prete_)
+  if (phi_prec_prete_)
     phi = phi_prec_;   // warm start: the previous potential is a good initial guess.
   else
     phi = 0.;
   solveur_divergence_.resoudre_systeme(L_matrix_, secmem, phi);
   phi.echange_espace_virtuel();
-  if (matricielle)
-    {
-      phi_prec_ = phi;
-      phi_prec_prete_ = true;
-    }
+  phi_prec_ = phi;
+  phi_prec_prete_ = true;
 
   // Re-build connectivity for ALL elements (ghosts included) for D^T.
   std::vector<int> ef_all((size_t)ne_tot * nfe);
@@ -1433,10 +1380,8 @@ void Convection_Diffusion_Magnetic_field::corriger_divergence(DoubleTab& b)
 
   b.echange_espace_virtuel();
 
-  // Watchdog.  In matricielle_petsc mode the post-correction maximum is also
-  // printed every step (div(B) time history for the comparison form), with a
-  // global maximum so the metric is rank-complete in parallel.
-  if (seuil_divergence_ > 0. || matricielle)
+  // Watchdog and per-step div(B) diagnostic (global max, rank-complete).
+  if (seuil_divergence_ > 0. || correction_divergence_)
     {
       std::vector<double> div_after(ne);
       std::vector<double> bflat2((size_t)ne_tot * nb_b);
@@ -1448,14 +1393,11 @@ void Convection_Diffusion_Magnetic_field::corriger_divergence(DoubleTab& b)
       double mx = 0.;
       for (int e = 0; e < ne; e++)
         if (std::fabs(div_after[e]) > mx) mx = std::fabs(div_after[e]);
-      if (matricielle)
+      const double mx_global = Process::mp_max(mx);
+      Cout << "corr_divB: max|div apres correction| = " << mx_global << finl;
+      if (seuil_divergence_ > 0. && mx_global > seuil_divergence_)
         {
-          const double mx_global = Process::mp_max(mx);
-          Cout << "corr_divB: max|div apres correction| = " << mx_global << finl;
-        }
-      if (seuil_divergence_ > 0. && mx > seuil_divergence_)
-        {
-          Cerr << "correction_divergence: post-correction divergence " << mx
+          Cerr << "correction_divergence: post-correction divergence " << mx_global
                << " exceeds seuil " << seuil_divergence_ << finl;
           Process::exit();
         }

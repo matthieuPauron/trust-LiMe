@@ -83,9 +83,11 @@ A per-step magnetic Hodge projection owned by
    exact algebraic transpose `D^T`, not another cell-centred Green–Gauss
    reconstruction. Assemble `L = D D^T` once as a `Matrice_Morse` and solve
    `Lφ = D b*`; then `b ← b − D^Tφ` gives `D b_new = D b* − D D^Tφ` up to
-   solver tolerance and the documented diagonal regularization. The initial
-   `D∘G` design developed checkerboard null modes and did not consistently
-   reproduce the reported divergence operator.
+   solver tolerance. `L` is assembled as a sparse band-limited `Matrice_Morse`
+   and solved through PETSc (`SolveurSys`); a constant nullspace candidate is
+   declared on the matrix for `MatNullSpaceTest` verification, with no diagonal
+   regularization. The initial `D∘G` design developed checkerboard null modes
+   and did not consistently reproduce the reported divergence operator.
 
 2. **Boundary conditions.** TRUST applies equation boundary conditions before
    the per-step projection. Re-imposing them after projection changed the
@@ -118,15 +120,18 @@ A per-step magnetic Hodge projection owned by
 
 5. **Data surface.** Block keyword
    `correction_divergence { solveur_divergence ... frequence_correction n seuil_divergence s }`.
-   `frequence` default 1, `seuil_divergence` = post-correction watchdog
+   PETSc is the only solve backend: `solveur_divergence` accepts a PETSc solver
+   (e.g. `solveur_divergence Petsc Gmres { precond diag { } }`), with no
+   `methode_correction` choice and no diagonal shift. `frequence_correction`
+   default 1, `seuil_divergence` = post-correction watchdog
    abort (mirrors `seuil_divU`). ⚠ §15 trap: any comment near solver lines
    must not contain a bare "Cholesky" (`make_PAR.data` rewriting).
 
 ## 4. Honest scope statement
 
 - "Small ∇·b" means: the module's Pass-1 Green–Gauss divergence of the state
-  `b` is driven to solver tolerance, plus the `1e-12` relative operator
-  regularization, including physical boundary cells. It does **not** make every discrete divergence notion (e.g. the
+  `b` is driven to PETSc solver tolerance, including physical boundary cells.
+  It does **not** make every discrete divergence notion (e.g. the
   MPFA diffusive fluxes) vanish — that requires a face-centred /
   vector-potential (CT) reformulation of the unknown, which is a
   discretization rewrite, out of scope. The M3 doc row would be satisfied by

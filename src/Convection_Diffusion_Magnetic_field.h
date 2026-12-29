@@ -113,8 +113,6 @@ public:
   inline int frequence_correction() const { return frequence_correction_ > 0 ? frequence_correction_ : 1; }
   /*! @brief Post-correction divergence watchdog threshold (0 = disabled). */
   inline double seuil_divergence() const { return seuil_divergence_; }
-  /*! @brief Projection method: "a_posteriori" (default) or "matricielle_petsc". */
-  const Nom& methode_correction() const { return methode_correction_; }
 
   /*! @brief Projects `b` in place: b <- b - D^T phi, L phi = D b. */
   void corriger_divergence(DoubleTab& b);
@@ -242,26 +240,21 @@ protected:
   mutable OBS_PTR(Navier_Stokes_std) eq_ns_;
 
   // --- Gauss' law enforcement (opt-in `correction_divergence { }`) ----------
+  // PETSc-only path: sparse band-limited L = D.D^T assembly (no dense table),
+  // constant nullspace candidate declared on the matrix (kernel hook -> PETSc
+  // MatSetNullSpace + MatNullSpaceTest, warning fallback), no diagonal
+  // regularization (every null mode lies in null(D^T) and D b is orthogonal to
+  // it, so the projection of b is unaffected), warm-started phi across
+  // corrections, global post-correction divergence print per step.
   bool correction_divergence_ = false;
   SolveurSys solveur_divergence_;
   bool solveur_divergence_lu_ = false;
   int frequence_correction_ = 1;
   double seuil_divergence_ = 0.;
-  // Projection method ("methode_correction" keyword):
-  //   "a_posteriori"    (default) — dense L = D.D^T assembly, +1e-12 relative
-  //                   diagonal shift regularization, zero initial guess phi.
-  //   "matricielle_petsc" — sparse band-limited L assembly (no dense table),
-  //                   nullspace candidate declared on the matrix (kernel hook
-  //                   -> PETSc MatSetNullSpace + MatNullSpaceTest, warning
-  //                   fallback), no shift (every null mode lies in null(D^T)
-  //                   and D b is orthogonal to them, so the projection of b
-  //                   is unaffected), warm-started phi across corrections,
-  //                   global post-correction divergence print per step.
-  Nom methode_correction_ = "a_posteriori";
   Matrice_Morse L_matrix_;
   bool L_assembled_ = false;
   int correction_count_ = 0;
-  // Warm-start potential (matricielle_petsc only): kept between corrections.
+  // Warm-start potential: kept between corrections.
   DoubleVect phi_prec_;
   bool phi_prec_prete_ = false;
 

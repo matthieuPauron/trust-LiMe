@@ -16,7 +16,9 @@ parsing makes this consistent.
 - `Pb_MHD`: coupled MHD (equation 0 is always momentum).
 - `force_lorentz`: Lorentz-force coupling (one- and two-way).
 - `vitesse_hydraulique`: two-way velocity feedback into induction.
-- `correction_divergence`: opt-in \f$\nabla\cdot b = 0\f$ projection.
+- `correction_divergence { }`: opt-in \f$\nabla\cdot b = 0\f$ Hodge projection,
+  PETSc-only sparse solve (`solveur_divergence Petsc Gmres { precond diag { } }`,
+  optional `frequence_correction`, `seuil_divergence`).
 - `couplage_fort`: opt-in Picard strong coupling.
 - `induction_stretching`: \f$(b\cdot\nabla)u\f$ stretching source.
 

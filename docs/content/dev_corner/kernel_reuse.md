@@ -504,10 +504,12 @@ kernel function mhd_tension_magnetique asserts nb_b == dim.
   Pass-1 divergence operator `D` uses centred interior-face averages and the
   adjacent cell value at walls. The correction uses its exact sparse transpose:
   assemble `L = D D^T`, solve `L φ = D b*`, then update `b ← b − D^T φ`.
-- The operator is assembled once and uses a `1e-12` relative diagonal
-  regularization for redundant rows. Projection runs during
-  `preparer_calcul()` and after each time-step update; the strong-coupling
-  Picard loop explicitly corrects `futur()`.
+- The operator is assembled once as a sparse band-limited `Matrice_Morse` on
+  the PETSc-only solve path (no dense table, no diagonal regularization; a
+  constant nullspace candidate is declared on the matrix for PETSc
+  `MatNullSpaceTest`, and the potential is warm-started across corrections).
+  Projection runs during `preparer_calcul()` and after each time-step update;
+  the strong-coupling Picard loop explicitly corrects `futur()`.
 - Before projection, the code checks global boundary-flux compatibility,
   summing owned physical faces across MPI ranks. Incompatible net flux exits
   with `Gauss law violated by boundary conditions`.
