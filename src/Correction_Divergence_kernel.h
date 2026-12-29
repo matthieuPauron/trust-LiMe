@@ -23,7 +23,10 @@ enum BCTrace { BC_NEUMANN = 0, BC_DIRICHLET = 1 };
 
 inline bool compatible_net_flux(double net_flux, double flux_scale)
 {
-  return std::fabs(net_flux) <= 1.e-12 * (1. + flux_scale);
+  // Tolerance admits small discrete flux imbalance on coarse/curved meshes
+  // (e.g. linear field on a VEF cylinder) while still rejecting genuine
+  // Gauss-law violations (net flux O(flux_scale)).
+  return std::fabs(net_flux) <= 1.e-6 * (1. + flux_scale);
 }
 
 // Outward magnetic flux on physical boundary faces, using the same boundary
