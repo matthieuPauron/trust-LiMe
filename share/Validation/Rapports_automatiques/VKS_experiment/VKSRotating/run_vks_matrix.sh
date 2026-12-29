@@ -87,7 +87,8 @@ run_one() {
   fi
   local corr_block=""
   if [[ "$corr" == "on" ]]; then
-    corr_block=$'        correction_divergence {\n            solveur_divergence Petsc GCP { precond ssor { omega 1.5 } seuil 1.e-12 }\n            frequence_correction 1\n            seuil_divergence 1.e30\n        }'
+    # Use iterative GCP/SSOR if direct Cholesky cannot converge.
+    corr_block=$'        correction_divergence {\n            methode_correction matricielle_petsc\n            solveur_divergence Petsc cholesky { }\n            frequence_correction 1\n            seuil_divergence 1.e30\n        }'
   fi
 
   local data="$cdir/case.data"
