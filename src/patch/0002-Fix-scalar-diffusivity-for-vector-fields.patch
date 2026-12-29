@@ -1,51 +1,51 @@
-From d6731ea27053690400843a93a4bacffd8dd2fdff Mon Sep 17 00:00:00 2001
+From d8ff6e1802f3fc8ce9d6dba7f981786b76ae6021 Mon Sep 17 00:00:00 2001
 From: Matthieu Pauron - Dell Precision <matthieu.pauron.pro@gmail.com>
 Date: Sat, 24 Oct 2026 19:45:28 +0200
 Subject: [PATCH 2/4] Fix scalar diffusivity for vector fields
 
 ---
- .../Op_Diff_PolyMAC_MPFA_base.cpp             | 21 ++++++++++++++-----
- .../Op_Diff_PolyMAC_MPFA_Elem.cpp             | 15 ++++++++++---
- .../Op_Diff_Dift/Op_Diff_VEF_Face.cpp         |  6 +++---
- 3 files changed, 31 insertions(+), 11 deletions(-)
+ .../Op_Diff_PolyMAC_MPFA_base.cpp             | 16 ++++++++++---
+ .../Op_Diff_PolyMAC_MPFA_Elem.cpp             | 23 +++++++++++++------
+ .../Op_Diff_Dift/Op_Diff_VEF_Face.cpp         |  6 ++---
+ 3 files changed, 32 insertions(+), 13 deletions(-)
 
 diff --git a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
-index e7d384534a..448489bb5e 100644
+index 644b102b75..ecff1fa45e 100644
 --- a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
 +++ b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
-@@ -91,22 +91,33 @@ void Op_Diff_PolyMAC_MPFA_base::update_nu() const
+@@ -100,6 +100,15 @@ void Op_Diff_PolyMAC_MPFA_base::update_nu() const
        return;
      }
  
-+  /* Une diffusivite scalaire (un seul composant) s'applique uniformement a
-+     toutes les composantes de l'inconnue. Sans ce repli, les boucles
-+     ci-dessous lisent nu_src(e, n) au-dela de la ligne des que N > N_mil,
-+     c'est-a-dire pour une inconnue vectorielle portee par un milieu scalaire
-+     (equation d'induction magnetique avec nb_composantes > 1 et une
-+     diffusivite magnetique scalaire). En mode sans assert (NDEBUG) la lecture
-+     deborde silencieusement ; en mode semi_optim elle declenche l'assertion
-+     TRUSTTab::operator(). */
++  /* A scalar diffusivity (one component only) applies uniformly to all the
++     components of the unknown. Without this fallback, the loops below read
++     nu_src(e, n) past the row as soon as N > N_mil, i.e. for a vector
++     unknown carried by a scalar medium (magnetic induction equation with
++     nb_composantes > 1 and a scalar magnetic diffusivity). In NDEBUG mode
++     the read silently overflows; in semi_optim it triggers the
++     TRUSTTab::operator() assertion. */
 +  const bool nu_src_scalaire = (N_nu_src == 1 && N_mil == 1);
 +
-   /* nu_ : si necessaire, on doit etendre la champ source */
-   if (N_nu == N && N_nu_src == N_mil)
-     for (e = 0; e < domaine.nb_elem_tot(); e++)
-       for (n = 0; n < N; n++)
+   /* nu_: if necessary, the source field must be extended */
+   if (multi && N_nu == N * N && N_nu_src == N * N)
+     for (int e = 0; e < domaine.nb_elem_tot(); e++)
+@@ -108,18 +117,19 @@ void Op_Diff_PolyMAC_MPFA_base::update_nu() const
+   else if (N_nu == N && N_nu_src == N_mil)
+     for (int e = 0; e < domaine.nb_elem_tot(); e++)
+       for (int n = 0; n < N; n++)
 -        nu_.addr()[N_nu * e + n] = nu_src(!c_nu * e, n); //facile
 +        nu_.addr()[N_nu * e + n] = nu_src(!c_nu * e, nu_src_scalaire ? 0 : n); //facile
    else if (N_nu == N * D && N_nu_src == N_mil)
-     for (e = 0; e < domaine.nb_elem_tot(); e++)
--      for (n = 0; n < N; n++)
--        for (d = 0; d < D; d++) //diagonal
+     for (int e = 0; e < domaine.nb_elem_tot(); e++)
+       for (int n = 0; n < N; n++)
+         for (int d = 0; d < D; d++) //diagonal
 -          nu_(e, n, d) = nu_src(!c_nu * e, n);
-+      for (n = 0; n < N; n++) //diagonal
-+        for (d = 0; d < D; d++)
 +          nu_(e, n, d) = nu_src(!c_nu * e, nu_src_scalaire ? 0 : n);
    else if (N_nu == N * D * D && (N_nu_src == N_mil || N_nu_src == N_mil * D))
-     for (e = 0; e < domaine.nb_elem_tot(); e++)
-       for (n = 0; n < N; n++) //complet
-         for (d = 0; d < D; d++)
-           for (db = 0; db < D; db++)
+     for (int e = 0; e < domaine.nb_elem_tot(); e++)
+       for (int n = 0; n < N; n++) //complet
+         for (int d = 0; d < D; d++)
+           for (int db = 0; db < D; db++)
 -            nu_(e, n, d, db) = (d == db) * nu_src(!c_nu * e, N_nu_src == N_mil ? n : D * n + d);
 +            nu_(e, n, d, db) = (d == db) * nu_src(!c_nu * e,
 +                                                  nu_src_scalaire ? 0 : (N_nu_src == N_mil ? n : D * n + d));
@@ -53,46 +53,54 @@ index e7d384534a..448489bb5e 100644
      abort();
  
 diff --git a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_PolyMAC_MPFA_Elem.cpp b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_PolyMAC_MPFA_Elem.cpp
-index 44949d5f37..dc806565bf 100644
+index 4d90439f58..00ea0f0044 100644
 --- a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_PolyMAC_MPFA_Elem.cpp
 +++ b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_PolyMAC_MPFA_Elem.cpp
-@@ -110,6 +110,12 @@ double Op_Diff_PolyMAC_MPFA_Elem::calculer_dt_stab() const
-   double dt = 1e10;
+@@ -116,6 +116,12 @@ double Op_Diff_PolyMAC_MPFA_Elem::calculer_dt_stab() const
  
    const int N = equation().inconnue().valeurs().dimension(1), cD = (diffu.dimension(0) == 1), cL = (lambda.dimension(0) == 1);
-+  /* Une diffusivite scalaire (une seule composante) s'applique a toutes les
-+     composantes de l'inconnue (cf. update_nu) : ne pas indexer par n quand la
-+     ligne du champ source n'a qu'un composant, sinon lecture hors bornes des
-+     que N > 1 (equation d'induction magnetique, nb_composantes > 1). */
+   const bool mix = equation().diffusion_multi_scalaire();
++  /* A scalar diffusivity (single component) applies to all the components of
++     the unknown (cf. update_nu): do not index by n when the source-field row
++     has only one component, otherwise the read is out of bounds as soon as
++     N > 1 (magnetic induction equation, nb_composantes > 1). */
 +  const int nl = (lambda.line_size() > 1) ? N : 1,
 +            nd = (diffu.line_size() > 1) ? N : 1;
  
    DoubleTrav flux(N);
  
-@@ -124,12 +130,15 @@ double Op_Diff_PolyMAC_MPFA_Elem::calculer_dt_stab() const
+@@ -130,16 +136,19 @@ double Op_Diff_PolyMAC_MPFA_Elem::calculer_dt_stab() const
  
            if (!Option_PolyMAC_family::TRAITEMENT_AXI || (Option_PolyMAC_family::TRAITEMENT_AXI && !(fcl(f,0) == 4 || fcl(f,0) == 5)) )
              for (int n = 0; n < N; n++)
--              flux(n) += domaine.nu_dot(&nu_, e, n, &nf(f, 0), &nf(f, 0)) / vf(f);
+-              for (int m = mix ? 0 : n; m < (mix ? N : n + 1); m++)
+-                {
+-                  const double coeff = domaine.nu_dot(&nu_, e, n, &nf(f, 0), &nf(f, 0), nullptr, nullptr, mix ? m : -1) / vf(f);
+-                  flux(n) += mix ? std::fabs(coeff) : coeff;
+-                }
 +              if (vf(f) > 1e-30)  /* guard against denormal/zero volumes_entrelaces (parallel joint faces) */
-+                flux(n) += domaine.nu_dot(&nu_, e, n, &nf(f, 0), &nf(f, 0)) / vf(f);
++                for (int m = mix ? 0 : n; m < (mix ? N : n + 1); m++)
++                  {
++                    const double coeff = domaine.nu_dot(&nu_, e, n, &nf(f, 0), &nf(f, 0), nullptr, nullptr, mix ? m : -1) / vf(f);
++                    flux(n) += mix ? std::fabs(coeff) : coeff;
++                  }
          }
  
        for (int n = 0; n < N; n++)
--        if ((!alp || (*alp)(e, n) > 1e-3) && flux(n)) /* sous 0.5e-6, on suppose que l'evanescence fait le job */
--          dt = std::min(dt, pe(e) * ve(e) * (alp ? (*alp)(e, n) : 1) * (lambda(!cL * e, n) / diffu(!cD * e, n)) / flux(n));
+-        if ((!alp || (*alp)(e, n) > 1e-3) && flux(n)) /* below 0.5e-6, assume evanescence handles it */
+-          dt = std::min(dt, pe(e) * ve(e) * (alp ? (*alp)(e, n) : 1) * (mix ? 1. : lambda(!cL * e, n) / diffu(!cD * e, n)) / flux(n));
 +        if ((!alp || (*alp)(e, n) > 1e-3) && std::fabs(flux(n)) > 1e-30) /* skip denormal flux (would overflow 1/flux) */
 +          if (pe(e) > 1e-30 && ve(e) > 1e-30)
 +            dt = std::min(dt, pe(e) * ve(e) * (alp ? (*alp)(e, n) : 1)
-+                          * (lambda(!cL * e, (nl > 1) ? n : 0) / diffu(!cD * e, (nd > 1) ? n : 0)) / flux(n));
++                          * (mix ? 1. : lambda(!cL * e, (nl > 1) ? n : 0) / diffu(!cD * e, (nd > 1) ? n : 0)) / flux(n));
  
        if (dt < 0)
          Process::exit(que_suis_je() + " : negative dt_stab calculated !!");
 diff --git a/src/VEF/Operateurs/Op_Diff_Dift/Op_Diff_VEF_Face.cpp b/src/VEF/Operateurs/Op_Diff_Dift/Op_Diff_VEF_Face.cpp
-index 555126b88c..5afa107821 100644
+index 0ac3d4eb38..eb9aedcccb 100644
 --- a/src/VEF/Operateurs/Op_Diff_Dift/Op_Diff_VEF_Face.cpp
 +++ b/src/VEF/Operateurs/Op_Diff_Dift/Op_Diff_VEF_Face.cpp
-@@ -507,7 +507,7 @@ void Op_Diff_VEF_Face::ajouter_cas_multi_scalaire(const DoubleTab& inconnue,
+@@ -517,7 +517,7 @@ void Op_Diff_VEF_Face::ajouter_cas_multi_scalaire(const DoubleTab& inconnue,
                          {
                            for (int nc=0; nc<nb_comp; nc++)
                              {
@@ -101,7 +109,7 @@ index 555126b88c..5afa107821 100644
                                resu(num_face,nc)+=valA*inconnue(j,nc);
                                resu(num_face,nc)-=valA*inconnue(num_face,nc);
                                if(j<nb_faces) // face reelle
-@@ -535,7 +535,7 @@ void Op_Diff_VEF_Face::ajouter_cas_multi_scalaire(const DoubleTab& inconnue,
+@@ -545,7 +545,7 @@ void Op_Diff_VEF_Face::ajouter_cas_multi_scalaire(const DoubleTab& inconnue,
                    {
                      for (int nc=0; nc<nb_comp; nc++)
                        {
@@ -110,7 +118,7 @@ index 555126b88c..5afa107821 100644
                          if (ind_face<nb_faces_bord_reel)
                            {
                              double flux=valA*(inconnue(j,nc)-inconnue(num_face,nc));
-@@ -578,7 +578,7 @@ void Op_Diff_VEF_Face::ajouter_cas_multi_scalaire(const DoubleTab& inconnue,
+@@ -588,7 +588,7 @@ void Op_Diff_VEF_Face::ajouter_cas_multi_scalaire(const DoubleTab& inconnue,
                      {
                        for (int nc=0; nc<nb_comp; nc++)
                          {
@@ -118,7 +126,7 @@ index 555126b88c..5afa107821 100644
 +                          double valA = viscA(num_face,j,elem,nu(elem, (nu.dimension(1) == 1) ? 0 : nc));
                            resu(num_face,nc)+=valA*inconnue(j,nc);
                            resu(num_face,nc)-=valA*inconnue(num_face,nc);
-                           if(j<nb_faces) // On traite les faces reelles
+                           if(j<nb_faces) // Process real faces only
 -- 
 2.43.0
 
