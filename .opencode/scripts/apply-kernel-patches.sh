@@ -58,8 +58,9 @@ KERNEL="$DEFAULT_KERNEL"
 PATCH_DIR="${TRUST_LIME_PATCH_DIR:-$MODULE_ROOT/src/patch}"
 REF=""
 REF_SPEC="${TRUST_LIME_REF_SPEC:-trust-LiMe}"
-# Commit the series was extracted against (tag v1.9.8 in upstream trust-code).
-EXPECTED_BASE="${TRUST_LIME_KERNEL_BASE:-dfa324c9e2c1046bbe8e2b748b7c6eda658840bd}"
+# Commit the series is based against (tag v1.9.9 in upstream trust-code; the
+# v1.9.8 base dfa324c9e2... is recoverable from git history at d2db0a5).
+EXPECTED_BASE="${TRUST_LIME_KERNEL_BASE:-5bd3665e2b7ae496f8198b63707f152be5e27814}"
 
 MODE=""
 EACH=0
@@ -126,7 +127,7 @@ need_base() {
   if [[ "$head" == "$EXPECTED_BASE" ]]; then
     return
   fi
-  # An exported snapshot (git archive of v1.9.8) has the right CONTENT but a
+  # An exported snapshot (git archive of the base tag) has the right CONTENT but a
   # different commit id, and export-ignore files make full-tree hashes differ.
   # So compare the blobs of the files this series touches against the base.
   ref=""
@@ -144,12 +145,12 @@ need_base() {
       [[ -n "$a" && "$a" == "$b" ]] || { ok=0; break; }
     done
     if [[ $ok -eq 1 ]]; then
-      say "Base check: all ${#FILES[@]} series files match the v1.9.8 base blobs (exported snapshot, commit id differs)."
+      say "Base check: all ${#FILES[@]} series files match the v1.9.9 base blobs (exported snapshot, commit id differs)."
       return
     fi
   fi
   say "Target HEAD   : $head"
-  say "Series base   : $EXPECTED_BASE (v1.9.8)"
+  say "Series base   : $EXPECTED_BASE (v1.9.9)"
   if [[ "$MODE" != apply ]]; then
     say "WARNING: target is not at the series base — proceeding because '$MODE' is read-only (expected for upgrade dry-runs)."
     return
@@ -242,7 +243,7 @@ run_status() {
   else
     say "  worktree    : clean"
   fi
-  say "Series base   : $EXPECTED_BASE (v1.9.8)"
+  say "Series base   : $EXPECTED_BASE (v1.9.9)"
   say "Patch dir     : $PATCH_DIR (${#PATCHES[@]} patches, ${#FILES[@]} files)"
   local p state
   make_scratch

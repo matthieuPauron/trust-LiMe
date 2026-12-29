@@ -1,4 +1,4 @@
-From 382448ab02c5a577839c1f741bab6d9038b26141 Mon Sep 17 00:00:00 2001
+From f51d3212590d0815d9cff4e3581b3d40d845fc7e Mon Sep 17 00:00:00 2001
 From: Matthieu Pauron - Dell Precision <matthieu.pauron.pro@gmail.com>
 Date: Sun, 25 Oct 2026 08:00:18 +0100
 Subject: [PATCH 3/4] fix: invalidate nu_ cache when diffusivity becomes
@@ -9,7 +9,7 @@ Subject: [PATCH 3/4] fix: invalidate nu_ cache when diffusivity becomes
  1 file changed, 5 insertions(+), 1 deletion(-)
 
 diff --git a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
-index 448489bb5e..7aabe8e637 100644
+index ecff1fa45e..7113de6cc3 100644
 --- a/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
 +++ b/src/PolyMAC_family/Operateurs/Op_Diff_Dift/Op_Diff_Dift_base/Op_Diff_PolyMAC_MPFA_base.cpp
 @@ -38,7 +38,11 @@ void Op_Diff_PolyMAC_MPFA_base::mettre_a_jour(double t)
