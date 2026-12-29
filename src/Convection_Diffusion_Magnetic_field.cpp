@@ -61,6 +61,15 @@ Implemente_instanciable(Convection_Diffusion_Magnetic_field,
 // XD attr vitesse_hydraulique rien vitesse_hydraulique OPT Two-way coupled mode: take the transporting
 // XD_CONT velocity u from the Navier_Stokes_standard equation of the same problem. Mutually exclusive
 // XD_CONT with vitesse_magnetique; requires Navier_Stokes_standard in the problem block.
+// XD attr couplage_fort rien couplage_fort OPT Two-way mode only: iterate the magnetic/momentum Picard sweep
+// XD_CONT within a time step until convergence (or nb_iterations_couplage).
+// XD attr nb_iterations_couplage entier(into=["[1, 1000000]"]) nb_iterations_couplage OPT Max Picard sweeps per time step
+// XD_CONT when couplage_fort is active (default 8).
+// XD attr tolerance_couplage floattant tolerance_couplage OPT Relative convergence tolerance for the Picard sweep
+// XD_CONT when couplage_fort is active (default 1.e-2).
+// XD attr fail_fast_couplage rien fail_fast_couplage OPT Two-way mode only: when couplage_fort is active, stop the run
+// XD_CONT (return a failed time step) if the Picard sweep does not converge. Default: off (warn and continue, but mark
+// XD_CONT the step as non-converged).
 
 /*! @brief Writes the object identity (standard TRUST I/O). */
 Sortie& Convection_Diffusion_Magnetic_field::printOn(Sortie& os) const
@@ -217,6 +226,7 @@ void Convection_Diffusion_Magnetic_field::set_param(Param& param) const
   param.ajouter_flag("couplage_fort", &couplage_fort_);
   param.ajouter("nb_iterations_couplage", &nb_iterations_couplage_);
   param.ajouter("tolerance_couplage", &tolerance_couplage_);
+  param.ajouter_flag("fail_fast_couplage", &fail_fast_couplage_);
   // Gauss' law enforcement (opt-in per-step Hodge projection of b).
   param.ajouter_non_std("correction_divergence", (this));
   param.ajouter("frequence_correction", &frequence_correction_);
@@ -981,23 +991,25 @@ void Convection_Diffusion_Magnetic_field::gradient_b_elements(DoubleTab& gb) con
           const int e_other = is_e0 ? face_voisins(f, 1) : face_voisins(f, 0);
           const double sgn = is_e0 ? 1. : -1.;
           const bool cond = (e_other < 0) && (f < (int)is_cond_face.size()) && is_cond_face[f];
-          // Normal component index for this face (only meaningful for full
-          // vector fields; -1 means "all components tangential").
-          int normal_idx = -1;
+          // Perfect conductor (b x n = 0): tangential components are zero and
+          // the normal component is free (Neumann).  Project b_cell onto the
+          // unit normal so b_boundary = (b_cell . n_hat) * n_hat, which is
+          // exact for axis-aligned walls and accurate for general (curved)
+          // walls — unlike the previous dominant-component approximation.
+          double n2 = 0.;
+          double bn = 0.;
           if (cond && nb_b == dim)
             {
-              int idx = 0;
-              double best = std::fabs(face_normales(f, 0));
-              for (int d = 1; d < dim; d++)
+              for (int d = 0; d < dim; d++)
                 {
-                  const double v = std::fabs(face_normales(f, d));
-                  if (v > best)
-                    {
-                      best = v;
-                      idx = d;
-                    }
+                  const double nd = face_normales(f, d);
+                  n2 += nd * nd;
+                  bn += b(e, d) * nd;
                 }
-              normal_idx = idx;
+              if (n2 > 0.)
+                bn /= n2; // bn = (b . n) / |n|^2, so bf_c = bn * n_c = (b.n_hat)*n_hat_c
+              else
+                bn = 0.;
             }
           for (int c = 0; c < nb_b; c++)
             {
@@ -1006,10 +1018,10 @@ void Convection_Diffusion_Magnetic_field::gradient_b_elements(DoubleTab& gb) con
                 bf = 0.5 * (b(e, c) + b(e_other, c));
               else if (is_dirichlet_face[f])
                 bf = dirichlet_value[f * nb_b + c]; // prescribed non-homogeneous Dirichlet
-              else if (cond && normal_idx >= 0 && c == normal_idx)
-                bf = b(e, c); // Neumann on normal component
+              else if (cond && nb_b == dim && n2 > 0.)
+                bf = bn * face_normales(f, c); // b_parallel = (b.n/|n|^2) * n
               else if (cond)
-                bf = 0.; // Dirichlet 0 on tangential components
+                bf = 0.; // scalar model: all components tangential
               else
                 bf = b(e, c); // default zero normal gradient
               for (int d = 0; d < dim; d++)
@@ -1028,6 +1040,10 @@ void Convection_Diffusion_Magnetic_field::gradient_b_elements(DoubleTab& gb) con
   // neighbour search inside this rank's local cells makes it deterministic.
   const int nb_faces = dvf.nb_faces();
   std::vector<int> is_boundary(ne, 0);
+  // Conducting/Dirichlet walls: Pass 1 already applies the correct BC trace;
+  // copying an interior gradient (Pass 2) would overwrite it and degrade
+  // tangential/normal accuracy on non-axis-aligned walls.
+  std::vector<char> skip_b2(ne, 0);
   for (int f = 0; f < nb_faces; f++)
     {
       const int e0 = face_voisins(f, 0), e1 = face_voisins(f, 1);
@@ -1035,6 +1051,15 @@ void Convection_Diffusion_Magnetic_field::gradient_b_elements(DoubleTab& gb) con
         is_boundary[e0] = 1;
       if (e1 >= 0 && e1 < ne && e0 < 0)
         is_boundary[e1] = 1;
+      const bool special = ((f < (int)is_cond_face.size() && is_cond_face[f])
+                            || (f < (int)is_dirichlet_face.size() && is_dirichlet_face[f]));
+      if (special)
+        {
+          if (e0 >= 0 && e0 < ne && e1 < 0)
+            skip_b2[e0] = 1;
+          if (e1 >= 0 && e1 < ne && e0 < 0)
+            skip_b2[e1] = 1;
+        }
     }
 
   // Build adjacency list for boundary cells.
@@ -1089,7 +1114,7 @@ void Convection_Diffusion_Magnetic_field::gradient_b_elements(DoubleTab& gb) con
   // Apply correction: copy full tensor from interior reference (only if has ref).
   for (int e = 0; e < ne; e++)
     {
-      if (ref[e] < 0)
+      if (ref[e] < 0 || skip_b2[e])
         continue;
       const int r = ref[e];
       for (int k = 0; k < nb_b * dim; k++)

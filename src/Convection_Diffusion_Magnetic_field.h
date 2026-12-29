@@ -78,6 +78,7 @@ public:
   inline bool couplage_fort() const { return couplage_fort_; }
   inline int nb_iterations_couplage() const { return nb_iterations_couplage_ > 0 ? nb_iterations_couplage_ : 8; }
   inline double tolerance_couplage() const { return tolerance_couplage_ > 0. ? tolerance_couplage_ : 1.e-2; }
+  inline bool fail_fast_couplage() const { return fail_fast_couplage_; }
 
   /*! @brief The Navier-Stokes equation of the same coupled problem, if any
    *         (nullptr in standalone problems).  Found by walking the problem's
@@ -235,6 +236,7 @@ protected:
   bool couplage_fort_ = false;
   int nb_iterations_couplage_ = 0;
   double tolerance_couplage_ = 0.;
+  bool fail_fast_couplage_ = false;
   mutable OBS_PTR(Navier_Stokes_std) eq_ns_;
 
   // --- Gauss' law enforcement (opt-in `correction_divergence { }`) ----------

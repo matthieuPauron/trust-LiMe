@@ -43,6 +43,7 @@ bool mhd_iterate_time_step(Probleme_base& pb, bool& converged)
 
   const int maxit = eqb->nb_iterations_couplage();
   const double tol = eqb->tolerance_couplage();
+  const bool fail_fast = eqb->fail_fast_couplage();
 
   // Save the state at the beginning of the time step (t = t_old).
   DoubleTab b_old = eqb->inconnue().valeurs();
@@ -59,6 +60,7 @@ bool mhd_iterate_time_step(Probleme_base& pb, bool& converged)
   DoubleTab b_prev = b_old;
   DoubleTab u_prev = u_old;
   bool conv = false;
+  double last_change = 0.;
   for (int it = 0; it < maxit; it++)
     {
       // Restore passe to the old (t-1) values for correct time derivative.
@@ -113,9 +115,11 @@ bool mhd_iterate_time_step(Probleme_base& pb, bool& converged)
       const double change_b = (den_b > 0.) ? std::sqrt(num_b / den_b) : 0.;
       const double change_u = (den_u > 0.) ? std::sqrt(num_u / den_u) : 0.;
       const double change = std::max(change_b, change_u);
+      last_change = change;
 
       Cerr << "Picard sweep " << (it + 1) << "/" << maxit
-           << ": relative change = " << change << finl;
+           << ": relative change = " << change
+           << " (b=" << change_b << ", u=" << change_u << ", tol=" << tol << ")" << finl;
 
       if (it > 0 && change < tol)
         { conv = true; break; }
@@ -142,7 +146,16 @@ bool mhd_iterate_time_step(Probleme_base& pb, bool& converged)
 
   converged = conv;
   if (!conv)
-    Cerr << "Picard coupling (couplage_fort) did not converge within " << maxit
-         << " iterations (relative change above " << tol << ")." << finl;
+    {
+      Cerr << "WARNING [Picard coupling NON-CONVERGED]: couplage_fort did not converge within "
+           << maxit << " iterations (relative change " << last_change
+           << " > tolerance " << tol << ")."
+           << " This time step is marked INVALID for Picard coupling." << finl;
+      if (fail_fast)
+        {
+          Cerr << "ERROR [Picard coupling FAIL_FAST]: stopping because fail_fast_couplage is active." << finl;
+          return false;
+        }
+    }
   return true;
 }
