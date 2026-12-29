@@ -1,13 +1,13 @@
-# P1 skeleton (no run): frozen-flow kinematic Rm-scan.
-# Kinematic induction only (Pb_Induction): velocity is prescribed/frozen,
-# no Navier-Stokes coupling. Scan magnetic Reynolds number Rm = U * L / eta
-# by varying eta (or U) while keeping the flow fixed.
-#
-# Placeholders (injected by notebook/script): $nx, $ny, $eta, $u0, $tmax, $dt
-# Suggested scan: eta in {1e-1, 1e-2, 1e-3} with U=1, L=1 => Rm in {10,100,1000}.
-#
-# Sequential by default (one rank). Promote to parallel only with the
-# parallel_ok markers and a documented justification.
+# P1 skeleton (no run): frozen-flow kinematic Rm-scan. #
+# Kinematic induction only (Pb_Induction): velocity is prescribed/frozen, #
+# no Navier-Stokes coupling. Scan magnetic Reynolds number Rm = U * L / eta #
+# by varying eta (or U) while keeping the flow fixed. #
+#  #
+# Placeholders (injected by notebook/script): $nx, $ny, $eta, $u0, $tmax, $dt #
+# Suggested scan: eta in {1e-1, 1e-2, 1e-3} with U=1, L=1 => Rm in {10,100,1000}. #
+#  #
+# Sequential by default (one rank). Promote to parallel only with the #
+# parallel_ok markers and a documented justification. #
 
 dimension 2
 Pb_Induction pb
