@@ -1,0 +1,203 @@
+# VKS full-realism SKELETON (template, NOT runnable as-is). #
+# Purpose: case structure for a spherical-shell sodium VKS proxy moving toward   #
+# realistic geometry/BCs/diagnostics. Promote only after P2/P3 gates pass.      #
+#                                                                               #
+# Missing before any run:                                                       #
+# - vks_shell_$mesh.med with face groups wall_outer, wall_inner,                #
+#   impeller_top, impeller_bottom (see VKSLite/geometry/salome_vks_spherical_shell.py) #
+# - mesh/impeller provenance sidecar (SALOME version, script hash, counts)      #
+# - chosen impeller rotation law (omega/ramp) and sodium property source record  #
+# - turbulence-wall treatment decision and dt/tmax convergence study            #
+# - material/conductivity jumps are NOT modeled (no sigma/phi/solid domains)    #
+#                                                                               #
+# Anchors: VKSLite/src/vks_cylindrical.data, VKSRotating/src/vks_cyl_matrix.data, #
+# VKSTurbulent/src/vks_turbulent.data, VKSFrozenFlowDynamo/src/vks_frozen_flow_dynamo.data #
+# Sequential by default. Do not add partition/nbProcs unless parallel_ok policy  #
+# is explicitly satisfied and documented.                                       #
+
+dimension 3
+Pb_MHD_Turbulent pb
+Domaine dom
+
+# BEGIN MESH #
+Read_MED {
+    domain dom
+    file vks_shell_$mesh.med
+    mesh vks_shell
+}
+Polyedriser dom
+# END MESH #
+
+# BEGIN PARTITION
+Partition dom
+{
+    Partition_tool metis { nb_parts 2 }
+    Larg_joint 2
+    zones_name DOM
+}
+End
+END PARTITION #
+# BEGIN SCATTER
+Scatter DOM.Zones dom
+END SCATTER #
+
+VEFPreP1B dis
+
+Associate pb dom
+
+Schema_Euler_Implicite sch
+Read sch
+{
+    tinit 0.
+    tmax $tmax
+    dt_max $dt
+    facsec 1e6
+    facsec_max 1e6
+    # dt_impr / seuil_statio to be set for long statistics runs #
+    solveur implicite { solveur petsc cli { } }
+}
+
+Associate pb sch
+Discretize pb dis
+
+Read pb
+{
+    nb_composantes 3
+    fluide_incompressible
+    {
+        # Sodium near 120 C (source: share/VKS_experiment_data/sodium_properties.json). #
+        # Record the exact values used in the run sidecar. #
+        mu      Champ_Uniforme 1 $mu
+        rho     Champ_Uniforme 1 $rho
+        lambda  Champ_Uniforme 1 $lambda
+        Cp      Champ_Uniforme 1 $Cp
+        beta_th Champ_Uniforme 1 0.0
+    }
+
+    Navier_Stokes_turbulent
+    {
+        solveur_pression Petsc Cholesky { }
+        diffusion  { }
+        convection { amont }
+
+        boundary_conditions
+        {
+            # Outer/inner vessel walls: fixed no-slip (proxy; real material not modeled). #
+            wall_outer    paroi_fixe
+            wall_inner    paroi_fixe
+            # Counter-rotating impellers: simplified as defilante disk surfaces.        #
+            # Replace with blade-resolved geometry/surrogate before realism claim.      #
+            # RAMP: use Champ_Front_Fonc_txyz with tanh(t/tau) for startup if needed.  #
+            impeller_top    paroi_defilante Champ_Front_Fonc_xyz 3 -$omega*y $omega*x 0.
+            impeller_bottom paroi_defilante Champ_Front_Fonc_xyz 3  $omega*y -$omega*x 0.
+        }
+        initial_conditions { vitesse Champ_Uniforme 3 0. 0. 0. }
+        sources
+        {
+            # Two-way coupling (b -> u). Required for saturation candidates. #
+            force_lorentz { }
+        }
+        modele_turbulence K_Epsilon
+        {
+            # Turbulence wall treatment is a deliberate choice: document before run. #
+            turbulence_paroi negligeable
+            Transport_equation transport_k_epsilon
+            {
+                convection { negligeable }
+                diffusion { }
+                boundary_conditions
+                {
+                    wall_outer    paroi_fixe
+                    wall_inner    paroi_fixe
+                    impeller_top  paroi_fixe
+                    impeller_bottom paroi_fixe
+                }
+                initial_conditions
+                {
+                    # k/eps initial values are case-dependent; tune/justify. #
+                    k_Eps Champ_Uniforme 2 $k0 $eps0
+                }
+            }
+        }
+    }
+
+    Convection_Diffusion_Magnetic_field
+    {
+        # eta = 1/(mu0*sigma). For sodium ~120 C use ~0.077-0.078 m2/s. #
+        diffusivite_magnetique Champ_Uniforme 1 $eta
+
+        diffusion  { }
+        convection { amont }
+
+        # Two-way coupling (u -> b). Required for coupled/saturation candidates. #
+        vitesse_hydraulique
+
+        # Picard coupling: fail fast on non-convergence for production candidates. #
+        # Do not claim saturation from a run that advanced on non-converged coupling. #
+        couplage_fort
+        nb_iterations_couplage $n_picard
+        tolerance_couplage $tol_picard
+        fail_fast_couplage
+
+        # Divergence control: opt-in Hodge projection. Log pre/post div(B).        #
+        # ON for coupled candidates; OFF only for controlled diagnostic baselines.  #
+        correction_divergence
+        {
+            frequence $corr_freq
+        }
+
+        boundary_conditions
+        {
+            # Magnetic BCs are a modeling choice (real VKS is neither ideal).       #
+            # Baseline proxy: insulating. Conducting-wall surrogate needs validation. #
+            wall_outer    paroi_isolante_magnetique
+            wall_inner    paroi_isolante_magnetique
+            impeller_top  paroi_isolante_magnetique
+            impeller_bottom paroi_isolante_magnetique
+        }
+        # Small seed; document amplitude/direction. Avoid claiming growth from numerics. #
+        initial_conditions { magnetic_field Champ_Uniforme 3 0. 0. $bseed }
+    }
+
+    Postraitement
+    {
+        Sondes
+        {
+            # Replace with VKS probe coordinates from share/VKS_experiment_data/geometry.json #
+            # before any comparison claim. Current points are placeholders.                 #
+            sonde_B_center  grav magnetic_field Periode $dt_probe Points 1 0. 0. 0.
+            sonde_B_probe1  grav magnetic_field Periode $dt_probe Points 1 0.10 0. 0.
+            sonde_B_probe2  grav magnetic_field Periode $dt_probe Points 1 0. 0.10 0.
+            sonde_B_probe3  grav magnetic_field Periode $dt_probe Points 1 0. 0. 0.10
+            sonde_E         grav energie_magnetique Periode $dt_probe Points 1 0.10 0. 0.
+            sonde_divB      grav divergence_magnetique Periode $dt_probe Points 1 0.10 0. 0.
+            sonde_p_center  grav pression Periode $dt_probe Points 1 0. 0. 0.
+            sonde_u_probe1  grav vitesse Periode $dt_probe Points 1 0.10 0. 0.
+        }
+        Definition_champs
+        {
+            b2_elem Transformation
+            {
+                methode formule expression 1 magnetic_field_x*magnetic_field_x+magnetic_field_y*magnetic_field_y+magnetic_field_z*magnetic_field_z
+                localisation elem
+                source refChamp { Pb_champ pb magnetic_field }
+            }
+        }
+        Probes
+        {
+            b2_integral b2_elem Periode $dt_probe integrale
+        }
+        # Keep LATA cadence coarse for long runs; use probes for statistics. #
+        format lata champs binaire dt_post $dt_post
+        {
+            vitesse
+            pression
+            magnetic_field
+            energie_magnetique
+            divergence_magnetique
+            courant_magnetique
+        }
+    }
+}
+
+Solve pb
