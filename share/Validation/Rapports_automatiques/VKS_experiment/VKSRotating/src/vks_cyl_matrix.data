@@ -102,8 +102,8 @@ Postraitement
                 sonde_P3 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 -0.109
                 sonde_P4 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 0.109
                 sonde_P5 grav magnetic_field Periode 1e-2 Points 1 -0.206 0. 0.
-                sonde_E  grav energie_magnetique Periode 1e-2 Points 1 0. 0.206 0.
-                sonde_divB grav divergence_magnetique Periode 1e-2 Points 1 0. 0.206 0.
+                sonde_E  grav energie_magnetique Periode 1e-2 Points 1 0. 0.1 0.
+                sonde_divB grav divergence_magnetique Periode 1e-2 Points 1 0. 0.1 0.
             }
             format lata champs binaire dt_post 0.1
             {
