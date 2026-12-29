@@ -120,8 +120,13 @@ else
                   src/MHD_Coupling.cpp
                   src/Terme_Source_Induction_stretching.cpp
                   src/Terme_Source_Lorentz.cpp
+                  src/Equation_potentiel_electrique.cpp
                   src/Paroi_isolante_magnetique.cpp
+                  src/Paroi_isolante_electrique.cpp
                   src/Paroi_conductrice_magnetique.cpp
+                  src/Electrode.cpp
+                  src/Electrode_flux.cpp
+                  src/Terme_Source_Joule.cpp
                   src/Champ_Fonc_MHD.cpp
                   src/Champ_Fonc_Somme.cpp
                   src/Champ_Fonc_Eta_Turbulent.cpp
@@ -222,6 +227,15 @@ if [[ -f "$link_txt" ]]; then
   # when the driver already resolves it.
   if [[ "$link_line" != *xml2* ]]; then
     link_line+=" -lxml2"
+  fi
+  # Honor caller-provided LIBRARY_PATH (e.g. local libxml2 shim for v1.9.9).
+  if [[ -n "${LIBRARY_PATH:-}" ]]; then
+    _lp_extra=""
+    IFS=: read -r -a _lp_parts <<< "$LIBRARY_PATH"
+    for _p in "${_lp_parts[@]}"; do
+      [[ -n "$_p" ]] && _lp_extra+=" -L$_p"
+    done
+    link_line+="$_lp_extra"
   fi
 fi
 

@@ -111,6 +111,11 @@ for i, tok in enumerate(base):
 home = os.environ.get("HOME", "/home/matthieu")
 out = [t.replace("/home/matthieu-pauron/", home + "/").replace("/home/matthieu/", home + "/") for t in out]
 
+# Drop backward-compat include dirs: they contain same-named stubs that
+# shadow real headers (e.g. Champ_Fonc_Elem_PolyMAC.h) and break builds
+# that legitimately use the current class name.
+out = [t for t in out if not (t.startswith("-I") and t.rstrip("/").endswith("/include/backward"))]
+
 # Module include dirs (trust-LiMe itself is not in the platform database),
 # plus the TRUST aggregator include/ directory of headers.
 trust_code = os.environ.get("TRUST_CODE") or os.path.join(os.path.dirname(repo), "trust-code")

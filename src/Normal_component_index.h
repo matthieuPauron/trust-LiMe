@@ -57,17 +57,8 @@ inline int normal_component_index(const std::vector<double>& n, int nb_composant
   return normal_component_index(n.data(), static_cast<int>(n.size()), nb_composantes);
 }
 
-inline int normal_component_index(const DoubleVect& n, int nb_composantes)
-{
-  const int dim = static_cast<int>(n.size());
-  if (dim <= 0)
-    return -1;
-  std::vector<double> v(static_cast<std::size_t>(dim));
-  for (int d = 0; d < dim; d++)
-    v[static_cast<std::size_t>(d)] = n(d);
-  return normal_component_index(v.data(), dim, nb_composantes);
-}
-
+// TRUST v1.9.9: DoubleVect is an alias of DoubleTab (TRUSTVect == TRUSTTab),
+// so a single overload covers both names.
 inline int normal_component_index(const DoubleTab& n, int nb_composantes)
 {
   int dim = 0;
