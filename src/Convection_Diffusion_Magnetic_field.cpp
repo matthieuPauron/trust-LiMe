@@ -30,7 +30,6 @@
 #include <Navier_Stokes_std.h>
 #include <Navier_Stokes_Turbulent.h>
 #include <Modele_turbulence_hyd_base.h>
-#include <Modele_turbulence_hyd_K_Eps.h>
 #include <Domaine_VF.h>
 #include <Domaine_Cl_dis_base.h>
 #include <MD_Vector_tools.h>
