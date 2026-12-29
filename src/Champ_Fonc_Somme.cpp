@@ -11,7 +11,7 @@
 
 Implemente_instanciable(Champ_Fonc_Somme,
                         "Champ_Fonc_Somme",
-                        Champ_Fonc_Elem_PolyMAC_CDO);
+                        Champ_Fonc_Elem_PolyMAC);
 // XD Champ_Fonc_Somme champ_don_base Champ_Fonc_Somme BRACE Point-wise sum of two fields (eta_eff = eta + eta_t).
 
 /*! @brief Binds the field to its domain and the two operands. */
@@ -48,7 +48,7 @@ void Champ_Fonc_Somme::mettre_a_jour(double tps)
       if (cf) cf->mettre_a_jour(tps);
     }
   calculer();
-  Champ_Fonc_Elem_PolyMAC_CDO::mettre_a_jour(tps);
+  Champ_Fonc_Elem_PolyMAC::mettre_a_jour(tps);
 }
 
 /*! @brief Fills valeurs() with a + b, broadcasting uniform operands. */
@@ -75,10 +75,10 @@ void Champ_Fonc_Somme::calculer()
 
 Sortie& Champ_Fonc_Somme::printOn(Sortie& os) const
 {
-  return Champ_Fonc_Elem_PolyMAC_CDO::printOn(os);
+  return Champ_Fonc_Elem_PolyMAC::printOn(os);
 }
 
 Entree& Champ_Fonc_Somme::readOn(Entree& is)
 {
-  return Champ_Fonc_Elem_PolyMAC_CDO::readOn(is);
+  return Champ_Fonc_Elem_PolyMAC::readOn(is);
 }

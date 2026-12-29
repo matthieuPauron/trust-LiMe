@@ -1658,6 +1658,64 @@ Full evidence report: `~/.orca/bots/limebot/reports/p2-3-v199-leverage-20261228.
   (`!<thin>` magic). **Operational caveat: a thin `.a` breaks if the kernel
   build tree (`MonoDir_*`) is moved or removed between configure and link.**
 
+## 24. EM-pump Phase-1a: discrete Ohm law as a framework-free kernel (2026-12-28)
+
+The POC verdict (`reports/em-pump-poc-report.md` §6, limebot) gated Phase-1 on
+`J = sigma(-grad phi + u x B)` with charge conservation. The electrical core
+was first landed *without* any TRUST wiring, reusing the
+`Correction_Divergence_kernel.h` recipe — a pure-`std` header in `src/` tested
+`--arith-only` (no module/kernel build):
+
+- `src/Ohm_potential_kernel.h`: TPFA face currents
+  `F_f = tau_f (phi_e0 - phi_e1) + sigma_f (u x B)_f . N_f`,
+  `tau_f` from the **harmonic-mean** sigma (DCA — flux-continuous at a sigma
+  jump; the series-conductivity test is exact only with this average);
+  per-face BC table `BC_INSULATING / BC_ELECTRODE_DIRICHLET / BC_ELECTRODE_FLUX`
+  mirroring the Gauss-law kernel's `BCTrace` table. `elem_faces` must carry a
+  face once per adjacent cell with its own slot — the test fixture initially
+  shared a stale face counter and assembled garbage (symptom: constant phi).
+- **Discrete charge conservation is structural**: the unknown enters only
+  through face currents, so `divergence_of_face_flux` is zero to solver
+  tolerance by construction; the "analytic annihilates assembled balance"
+  test pins this at 1e-12 *without any solve* (best assembly regression).
+- Two assembly sign traps, both now pinned by tests:
+  1. the boundary-face mode test must come **before** the diagonal entry: an
+     insulating (or prescribed-flux) face contributes no matrix entry at all —
+     adding its `tau` to the diagonal silently leaks a Robin-to-ground
+     current (symptom: phi collapses toward the wall value);
+  2. the EMF term flips with the face orientation (`sgn * emf`) while the
+     `tau` term does not — the outward current from cell `e` is
+     `tau (phi_e - phi_other) + sgn * emf_f`.
+- The discrete **energy closure** lives on faces, not cells:
+  `V * I * A = sum_faces F_f * (phi_e0 - phi_e1)` with the ghost value at a
+  Dirichlet electrode equal to `V` — the element Green-Gauss `|J|^2/sigma`
+  sum misses the wall half-cell drops and is O(h) at sigma jumps (same
+  first-order wall-gradient limitation the POC measured for
+  `gradient_b_elements`, §3.2). Element `J` stays a probe diagnostic;
+  probes should target interior cells.
+- EM-pump limits pinned: **open circuit** `J = 0, grad phi = u x B`;
+  **short circuit** `phi = const, J = sigma u x B` — the exact two endpoints
+  of the DC conduction-pump operating line; the floating electrode
+  (prescribed total current, uniform unknown potential) is the two-solve
+  superposition of the Dirichlet and flux modes, to be done in the equation
+  class.
+- Test wiring: add the new `unit_*.cpp` to the `--arith-only`
+  `test_sources` list in `.opencode/scripts/unit-tests.sh` (hardcoded) and to
+  `tests/UnitTests/README.txt`. gtest `ASSERT_*` macros cannot be used in a
+  struct *constructor* body ("returning a value from a constructor") — use
+  `ADD_FAILURE() << ...; return;` plus `EXPECT_*`.
+- `unit-tests.sh --arith-only` in an **unconfigured worktree** dies twice:
+  `syntax-check.sh` aborted silently on the unexpanded
+  `build/src/exec*/compile_commands.json` glob (`set -e` + `pipefail`, fixed
+  with `|| true`), and the fallback minimal link set drags PETSc symbols from
+  `Process.o`. Workaround for the session: synthesize
+  `build/src/exec_opt/CMakeFiles/exe.dir/link.txt` from the primary
+  checkout's `exec_semi_opt` one (`s#TRUST_mpi_semi_opt.a#TRUST_mpi_opt.a#`;
+  `build/` is gitignored). `linux_semi_opt` PETSc is a symlink to
+  `linux_opt`, so it resolves.
+- AC/stator physics remain out of scope; the DC imposed-field regime is the
+  Phase-1 contract (`reports/p2-1-empump-phase1-20261228.md`, limebot).
+
 ## Archive: AGENTS.md status history (moved 2026-10-24)
 
 The following sections were trimmed from AGENTS.md and relocated here to

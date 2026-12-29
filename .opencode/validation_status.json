@@ -19,10 +19,14 @@
       "MagneticTurbulenceKernel": {
         "failures": 0,
         "tests": 9
+      },
+      "OhmPotentialKernel": {
+        "failures": 0,
+        "tests": 6
       }
     }
   },
-  "updated": "2026-12-27T09:23:17.653431+00:00",
+  "updated": "2026-12-28T18:55:28.557058+00:00",
   "validation": {
     "MagneticCoupled/Coupled_Feedback": {
       "last_run": "2026-12-27T00:15:45.241984+00:00",
