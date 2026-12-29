@@ -89,7 +89,10 @@ __CORRECTION__
             wall_bottom  paroi_isolante_magnetique
             wall_cyl     paroi_isolante_magnetique
         }
-        initial_conditions { magnetic_field Champ_Uniforme 3 $bseed $bseed $bseed }
+        /* Perturbed (non-uniform, intentionally non-divergence-free) seed so
+           diffusion/divB-correction and energy probes show non-quiescent evolution
+           in the short smoke window (driven induction develops as walls spin up). */
+        initial_conditions { magnetic_field Champ_Fonc_xyz dom 3 $bseed*(1.0+0.5*x/0.206) $bseed*(1.0+0.3*y/0.206) $bseed }
     }
 
 

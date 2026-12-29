@@ -64,6 +64,10 @@ source "$TRUST_ENV"
 if [[ -n "${EXTRA_LD_LIBRARY_PATH:-}" ]]; then
   export LD_LIBRARY_PATH="$EXTRA_LD_LIBRARY_PATH:${LD_LIBRARY_PATH:-}"
 fi
+# Ensure python libs needed by trust-lime exec are visible (v1.9.9 env).
+if [[ -d "$TRUST_ROOT/exec/python/lib" ]]; then
+  export LD_LIBRARY_PATH="$TRUST_ROOT/exec/python/lib:${LD_LIBRARY_PATH:-}"
+fi
 set -euo pipefail
 
 SUMMARY="$OUT_BASE/summary.csv"
@@ -135,8 +139,8 @@ PY
     sfile=$(ls "$cdir"/case_SONDE_DIVB.son "$cdir"/*SONDE_DIVB*.son "$cdir"/*sonde_divB*.son 2>/dev/null | head -1 || true)
     if [[ -n "$sfile" ]]; then
       divb_samples=$(awk '!/^#/{n++} END{print n+0}' "$sfile")
-      divb_max=$(awk '!/^#/{print $2}' "$sfile" | sed 's/.*|//' | awk 'NF{v=$1+0; if(v<0)v=-v; if(v>m+0)m=v} END{print m+0}')
-      divb_last=$(awk '!/^#/{print $2}' "$sfile" | tail -1)
+      divb_max=$(awk '!/^#/{v=$NF; gsub(/.*\|/,"",v); if(v!=""){v=v+0; if(v<0)v=-v; if(v>m+0)m=v}} END{if(m=="") print "NA"; else print m}' "$sfile")
+      divb_last=$(awk '!/^#/{v=$NF; gsub(/.*\|/,"",v); if(v!="") last=v} END{if(last=="") print "NA"; else print last}' "$sfile")
     fi
   else
     # Log gave divergence values; also count sonde samples if present.
@@ -145,7 +149,7 @@ PY
     if [[ -n "$sfile" ]]; then
       divb_samples=$(awk '!/^#/{n++} END{print n+0}' "$sfile")
       # Prefer the sonde last value as the nonzero-time probe evidence.
-      divb_last=$(awk '!/^#/{print $2}' "$sfile" | tail -1)
+      divb_last=$(awk '!/^#/{v=$NF; gsub(/.*\|/,"",v); if(v!="") last=v} END{if(last=="") print "NA"; else print last}' "$sfile")
     fi
   fi
   divb_max="${divb_max:-NA}"
