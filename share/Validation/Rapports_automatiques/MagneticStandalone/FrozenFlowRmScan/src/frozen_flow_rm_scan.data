@@ -88,21 +88,7 @@ Read pb
     {
         Sondes
         {
-            sonde_bx_center grav magnetic_field_x Periode 1e-6 Points 1 0.5 0.5
-            sonde_by_center grav magnetic_field_y Periode 1e-6 Points 1 0.5 0.5
-        }
-        Definition_champs
-        {
-            b2_elem Transformation
-            {
-                methode formule expression 1 magnetic_field_x*magnetic_field_x+magnetic_field_y*magnetic_field_y
-                localisation elem
-                source refChamp { Pb_champ pb magnetic_field }
-            }
-        }
-        Probes
-        {
-            b2_integral b2_elem Periode 1e-6 integrale
+            sonde_b_center grav magnetic_field Periode 1e-6 Points 1 0.5 0.5
         }
     }
 }
