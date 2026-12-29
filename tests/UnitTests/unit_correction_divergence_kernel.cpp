@@ -8,6 +8,7 @@
 #include <Correction_Divergence_kernel.h>
 #include <array>
 #include <cmath>
+#include <map>
 #include <vector>
 
 namespace
@@ -25,9 +26,11 @@ struct CartesianPatch
   std::vector<double> face_normales;
   std::array<int, kNe> n_faces{};
 
-  CartesianPatch()
+  // uniform_volumes = true reproduces a structured Pave-like patch; false
+  // (default) varies the cell volumes to exercise the general assembly.
+  explicit CartesianPatch(bool uniform_volumes = false)
   {
-    for (int e = 0; e < kNe; e++) volumes[e] = 0.7 + 0.13 * e;
+    for (int e = 0; e < kNe; e++) volumes[e] = uniform_volumes ? 1. : 0.7 + 0.13 * e;
     for (int j = 0; j < kN; j++)
       {
         add_face(-1, -1, cell(0, j), 0, 1., 0.); // reversed left boundary
@@ -77,11 +80,11 @@ void apply_divergence_transpose(const CartesianPatch& patch, const std::vector<d
 }
 
 bool solve_dense(std::vector<double> matrix, std::vector<double> rhs,
-                 std::vector<double>& solution)
+                 std::vector<double>& solution, double shift = 1.e-12)
 {
   double max_diagonal = 0.;
   for (int i = 0; i < kNe; i++) max_diagonal = std::max(max_diagonal, std::fabs(matrix[i * kNe + i]));
-  for (int i = 0; i < kNe; i++) matrix[i * kNe + i] += 1.e-12 * max_diagonal;
+  for (int i = 0; i < kNe; i++) matrix[i * kNe + i] += shift * max_diagonal;
 
   for (int col = 0; col < kNe; col++)
     {
@@ -126,6 +129,100 @@ TEST(CorrectionDivergenceKernel, AssembledGramMatchesDofDT)
       for (int eb = 0; eb < kNe; eb++) lphi += L[e * kNe + eb] * phi[eb];
       EXPECT_NEAR(lphi, div[e], kTol);
     }
+}
+
+TEST(CorrectionDivergenceKernel, SparseBandLimitedAssemblyMatchesDense)
+{
+  // The matricielle_petsc path assembles L row-by-row from the sparse D rows
+  // (never materializing the dense ne x ne_tot table).  It must reproduce the
+  // dense Gram matrix exactly (same accumulation terms, map-ordered columns).
+  const CartesianPatch patch;
+  std::vector<double> L_dense;
+  Correction_Divergence_kernel::assemble_L(
+    kNe, kNe, 2, 2, kNfe, patch.volumes, patch.face_voisins,
+    patch.elem_faces, patch.face_normales, patch.nf(), L_dense);
+
+  Correction_Divergence_kernel::DivergenceRows rows;
+  Correction_Divergence_kernel::assemble_divergence_rows(
+    kNe, 2, 2, kNfe, patch.volumes, patch.face_voisins, patch.elem_faces,
+    patch.face_normales, rows);
+  std::vector<Correction_Divergence_kernel::DivergenceRow> columns;
+  Correction_Divergence_kernel::transpose_columns(rows, kNe * 2, columns);
+
+  std::vector<std::map<int, double>> entries(kNe);
+  for (int e = 0; e < kNe; e++)
+    for (const auto& [dof, coeff_e] : rows[e])
+      for (const auto& [r, coeff_r] : columns[dof])
+        entries[e][r] += coeff_e * coeff_r;
+
+  for (int e = 0; e < kNe; e++)
+    for (int r = 0; r < kNe; r++)
+      {
+        const auto it = entries[e].find(r);
+        const double value = it == entries[e].end() ? 0. : it->second;
+        EXPECT_NEAR(L_dense[e * kNe + r], value, kTol) << "entry (" << e << "," << r << ")";
+      }
+}
+
+TEST(CorrectionDivergenceKernel, UniformGramHasParityNullModeNotConstantNullMode)
+{
+  // The Pass-1 cell-centred divergence with the Neumann boundary trace (b(e)
+  // at weight 1) yields L = D D^T of rank ne-1 on a uniform Cartesian patch.
+  // The null mode is the checkerboard parity field (-1)^(i+j), NOT a constant:
+  //   - D^T z = 0 for the parity mode z, so its amplitude in phi can never
+  //     change the projected field b (the shift and the nullspace handling
+  //     only regularize a direction that is invisible to the correction);
+  //   - D b is orthogonal to z for every b (range/nullspace identity), so the
+  //     unshifted singular system is consistent and the +1e-12 shift of the
+  //     a_posteriori path introduces no bias in b.
+  const CartesianPatch patch(true);
+  std::vector<double> z(kNe), ones(kNe, 1.), L, div_of_const_b, g;
+  for (int e = 0; e < kNe; e++)
+    {
+      const int i = e % kN, j = e / kN;
+      z[e] = ((i + j) % 2 == 0) ? -1. : 1.;
+    }
+  Correction_Divergence_kernel::assemble_L(
+    kNe, kNe, 2, 2, kNfe, patch.volumes, patch.face_voisins,
+    patch.elem_faces, patch.face_normales, patch.nf(), L);
+  std::vector<double> lz(kNe, 0.), l1(kNe, 0.);
+  for (int e = 0; e < kNe; e++)
+    for (int r = 0; r < kNe; r++)
+      {
+        lz[e] += L[e * kNe + r] * z[r];
+        l1[e] += L[e * kNe + r];
+      }
+  double z_max = 0., one_max = 0.;
+  for (int e = 0; e < kNe; e++)
+    {
+      z_max = std::max(z_max, std::fabs(lz[e]));
+      one_max = std::max(one_max, std::fabs(l1[e]));
+    }
+  EXPECT_LE(z_max, 1.e-12);                    // parity mode is null
+  EXPECT_GT(one_max, 1.e-3);                    // constant mode is NOT null
+  apply_divergence_transpose(patch, z, g);
+  double gt = 0.;
+  for (double value : g) gt = std::max(gt, std::fabs(value));
+  EXPECT_LE(gt, 1.e-12);                        // D^T z = 0 exactly
+  // Compatibility: z . (D b) = 0 for an arbitrary field.
+  std::vector<double> b(kNe * 2), rhs;
+  for (int e = 0; e < kNe; e++)
+    {
+      b[e * 2] = std::cos(0.31 * e);
+      b[e * 2 + 1] = std::sin(0.17 * e) - 0.1 * e;
+    }
+  apply_divergence(patch, b, rhs);
+  double compat = 0.;
+  for (int e = 0; e < kNe; e++) compat += z[e] * rhs[e];
+  EXPECT_LE(std::fabs(compat), 1.e-12);
+  // And the shifted system still solves and removes the divergence (status quo).
+  std::vector<double> phi, correction;
+  ASSERT_TRUE(solve_dense(L, rhs, phi));
+  apply_divergence_transpose(patch, phi, correction);
+  for (int e = 0; e < kNe; e++)
+    for (int d = 0; d < 2; d++) b[e * 2 + d] -= correction[e * 2 + d];
+  apply_divergence(patch, b, div_of_const_b);
+  for (double value : div_of_const_b) EXPECT_NEAR(value, 0., kTol);
 }
 
 TEST(CorrectionDivergenceKernel, ProjectionRemovesCompatibleSyntheticDivergence)
