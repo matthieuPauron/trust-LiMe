@@ -1,0 +1,57 @@
+/* Shared 2D/3D template; the notebook injects dimension-specific blocks
+   (mesh, boundaries, initial field, probes) and the correction block
+   selected by the projection method under comparison. */
+
+dimension $dim
+Pb_Induction pb
+Domaine dom
+
+$mesh_block
+
+Polymac_p0 dis
+
+Associate pb dom
+
+Schema_Euler_Implicite sch
+Read sch
+{
+    tinit 0.
+    tmax 1.
+    dt_max 0.01
+    facsec 1e6
+    facsec_max 1e6
+    solveur implicite { solveur petsc cli { } }
+}
+
+Associate pb sch
+Discretize pb dis
+
+Read pb
+{
+    nb_composantes $ncomp
+    fluide_incompressible
+    {
+        mu      Champ_Uniforme 1 1.0
+        rho     Champ_Uniforme 1 1.0
+        lambda  Champ_Uniforme 1 1.0
+        Cp      Champ_Uniforme 1 1.0
+        beta_th Champ_Uniforme 1 0.0
+    }
+
+    Convection_Diffusion_Magnetic_field
+    {
+        $correction_block
+        diffusivite_magnetique Champ_Uniforme 1 0.05
+        # no vitesse_magnetique -> u = 0, pure diffusion #
+
+        diffusion  { }
+        convection { amont }
+
+        $boundary_block
+        $initial_block
+    }
+
+    $post_block
+}
+
+Solve pb
