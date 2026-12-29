@@ -30,18 +30,26 @@ the consolidated, user-facing view.
 | ShercliffDuct3D analytic comparison | insulating-wall Shercliff analytic added as diagnostic (U0=1 parabolic reference); full Tassone analytic (Shercliff series, conducting walls) remains open — requires series implementation; references (Shercliff 1953/1962, Tassone 2024, arXiv:2603.02853) added to notebook |
 | MagneticCoupled 2D+3D consolidation | Merged `MagneticCoupled3D/` into `MagneticCoupled/`: 3D forms (Coupled_Feedback, ForceLorentzBalance, HartmannTwoWay) folded into their 2D notebooks via cell concatenation; src/ folders merged; ShercliffDuct3D (MHD, 3D-only) moved to `MagneticCoupled/`; `MagneticCoupled3D/` removed; docs + dashboard updated |
 | VKS cylindrical VEF port + rotating variant | `vks_cylindrical.data` (PolyMAC->VEF, `vks_cyl_*` meshes) and `vks_cyl_rotating.data` (counter-rotating `paroi_defilante` impellers, `force_lorentz`+`vitesse_hydraulique` coupling) under `VKS_experiment/VKSLite/`; verified running on coarse/medium/fine meshes (1.0 s on fine mesh, dt=0.02) |
+| v1.9.9 kernel baseline port | `main` compiles on TRUST v1.9.9 + TrioCFD v1.9.9 (tag `v1.9.9`); rebase patch series `0001-0004` landed |
+| Phase-1b/P0/P2/P4 prep | prep patches/branches landed on the v1.9.9 baseline |
+| Unit suite 80/80 fixed | full GoogleTest suite passes (80/80) on the v1.9.9 baseline |
 ## 2. In progress
 
 | Task | Status | Notes |
 |---|---|---|
 | Magnetic k-ε verification and validation | partial (VEF port + 3D twin + restart persistence) | frozen manufactured terms, zero-production analytic decay, solved spatial transport, and a solved energy-transfer case with a molecular twin pass on PolyMAC_P0; VEF frozen case runs in `MagneticTurbulence.ipynb` via template substitution (coarse_poly + coarse_vef, all 24 cases pass); 3D twin merged into `MagneticStandalone/MagneticTurbulence/MagneticTurbulence.ipynb` (coarse3d_poly + coarse3d_vef, finite/positive PASS); MMS 2D+3D notebooks merged into `MagneticStandalone/MMS/MMS.ipynb`; notebook audit clean (0 structural issues); restart persistence verified in `MagneticTurbulenceRestart.ipynb` (k_b/epsilon_b match to 1e-2, B exact); solved VEF cases blocked by `Pb_Induction`/VEF; convergence ladder, coupled regression, calibration remain open |
 | VKS cylindrical (laminar proxy) | in progress (running) | VEF port verified on coarse/medium/fine meshes; `vks_cyl_rotating.data` with `paroi_defilante` impellers and `force_lorentz` coupling runs 1.0 s on the fine mesh (dt=0.02); `VKSRotating.ipynb` added; longer runs / conducting-wall impellers / validation assertions remain |
+| v1.9.9 P1/P0 smoke status | blocked / partial | P1 smoke ran on v1.9.8 but is blocked on v1.9.9 by `paroi_conductrice_magnetique` / `Champ_Inc_P0_base` BC handling. P0 matrix smoke: 4/4 `rc=0` but DIVB/energy probe capture incomplete. |
 | Inertial-Re benchmark (HartmannDeveloping) | validated | `MagneticCoupled/HartmannDeveloping`: finite duct, plug inlet, outlet with Hartmann pressure profile; coarse/standard/fine mesh scan runs; outlet u converges (5.5e-4 std->fine); mass-flow conserved (err ~5e-3->3.5e-3); monotonic development; centerline is max; time-converged (drift < 1e-6). Profile is a developing entry flow (development ratio 0.69->0.64); ~28% normalized shape error vs mass-flow-fitted Hartmann (upwind numerical diffusion + entry physics). |
 
-@note The nightly sweep covers 22 forms (7 `MagneticCoupled` + 15
-`MagneticStandalone`) and passed 22/22 on 2026-12-27. The 31/32 and 30/31
-figures predate the 2D/3D consolidation and no longer describe any current
-form set. No manual full report run is required.
+@note **Current baseline (v1.9.9, tag `v1.9.9`):** `main` compiles on TRUST
+v1.9.9 + TrioCFD v1.9.9. The latest recorded sweep (v1.9.9 baseline) covered
+25 forms: 14 pass, 8 fail, 3 not reached (`HartmannTwoWay` hung). P1 smoke
+ran on v1.9.8 but is blocked on v1.9.9 by
+`paroi_conductrice_magnetique` / `Champ_Inc_P0_base` BC handling. P0 matrix
+smoke: 4/4 `rc=0` but DIVB/energy probe capture incomplete. The 22/22
+(2026-12-27) and earlier 31/32 / 30/31 figures predate this baseline/sweep
+and do not describe the current v1.9.9 status.
 
 ## 3. Prescribed for the next weeks
 
@@ -51,7 +59,7 @@ verification/validation, then full physical cases.
 
 1. **VEF port of magnetic k-ε closure** — PolyMAC-only today; hydraulic k-ε handoff is VEF-only, so the closures cannot run on the same mesh. VEF variants `Champ_Fonc_Eta_Turbulent_VEF` and `Champ_Fonc_Somme_VEF` now created and compile (base `Champ_Fonc_P0_VEF`); equation-side wiring to select them by discretization remains. Sub-items from `plans/turbulent_edm_closure.md` §6: VEF twin of `MagneticTurbulence` (manufactured + transport + energy + decay), cross-discretization comparison with the hydraulic handoff path, and documentation of VEF-specific operator behaviour. *(software)*
 2. **Complete magnetic k-ε verification** — restart/save-restore check, full coarse/standard/fine ladder for manufactured terms, calibration and physical validation. Sub-items from `plans/turbulent_edm_closure.md` §6 and `plans/induction_turbulence.md`: restart persistence of `k_b`/`epsilon_b` and constants (identical continuation); mesh/time convergence ladder with assertions; 3D twin merged into `MagneticStandalone/MMS/MMS.ipynb`; coupled regression (molecular-only vs prescribed `eta_t` vs hydraulic fallback vs independent model); physical benchmark (Frick et al. toroidal sodium channel for `eta_t` magnitude). *(physical verification)*
-3. **Gauss-law sanitizer follow-up** — 2D/3D forms pass; `--arith-only` 39/39 passes (artifact 2026-12-27); the full-mode suite (80 registered tests) has no recorded passing run — re-run and archive the JSON before quoting it. Sanitizer coverage remains unrecorded. *(software)*
+3. **Gauss-law sanitizer follow-up** — 2D/3D forms pass. Unit suite is 80/80 fixed on the v1.9.9 baseline; re-run and archive a dated JSON artifact for the full suite before quoting it as a fresh gate. Sanitizer coverage remains unrecorded. *(software)*
 4. **Long term: advanced coupled physics and VKS** — magnetic fluctuation transport/full turbulent MHD closure, Ohmic heating, high-Rm nonlinear coupling, dynamo threshold and saturation. *(full physical cases)*
 5. **GPU/Kokkos port — sub-task 1: build & verify** — ~~build a GPU-enabled kernel+module (`-cuda=<ccXX>`), rebuild trust-LiMe against it, verify a small VEF case runs on GPU and matches CPU numerically.~~ **Not feasible on this workstation**: GPU is a consumer Radeon RX 7600/7700S (Navi 33, gfx1102/RDNA3); TRUST's ROCm path supports only MI250X (gfx90a) and MI300A (gfx942), no hipcc compiler or working compute runtime present. Requires an HPC AMD node (MI250X/MI300A) or an NVIDIA GPU with CUDA. *(software; blocked by hardware)*
 6. **Run sanitizer coverage** — ASan/UBSan remains open, especially for the divergence-projection assembly and full-kernel interactions. *(software; unreachable by Hermes — RAM-intensive, user runs manually)*

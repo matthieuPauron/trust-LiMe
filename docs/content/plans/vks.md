@@ -2,14 +2,16 @@
 
 # VKS (Von Kármán Sodium) Simulation Plan — trust-LiMe baltik
 
-**Status (2026-10-26): VKS simulation not started; enabling foundations are
-partly implemented.** Effective magnetic diffusivity can be built from fields
-or hydraulic k-ε; an independent magnetic k-ε closure has initial PolyMAC_P0
-verification, and the 3D `VKSTurbulent` integration case exercises two-way VEF
-coupling. An opt-in cell-centred Gauss-law projection and Picard coupling are
-also implemented, but only low-Rm validation exists. No spherical VKS
-geometry, rotating impellers, high-Rm threshold or saturated dynamo has been
-validated. This remains a design plan, not a runnable VKS case.
+**Status (2026-10-26, baseline refreshed 2026-12-29): VKS simulation not
+started; enabling foundations are partly implemented.** `main` compiles on
+TRUST v1.9.9 + TrioCFD v1.9.9 (tag `v1.9.9`); Phase-1b/P0/P2/P4 prep landed.
+Effective magnetic diffusivity can be built from fields or hydraulic k-ε; an
+independent magnetic k-ε closure has initial PolyMAC_P0 verification, and the
+3D `VKSTurbulent` integration case exercises two-way VEF coupling. An opt-in
+cell-centred Gauss-law projection and Picard coupling are also implemented,
+but only low-Rm validation exists. No spherical VKS geometry, rotating
+impellers, high-Rm threshold or saturated dynamo has been validated. This
+remains a design plan, not a runnable VKS case.
 
 ## 0. Experimental reference data
 

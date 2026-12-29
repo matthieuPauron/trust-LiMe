@@ -1,7 +1,8 @@
 # Design note — turbulent EDM closure for magnetic fluctuations
 
 Status: experimental design. Builds on `Modele_turbulence_magnetique` (independent
-`k_b`/`epsilon_b` closure). No physical validation yet.
+`k_b`/`epsilon_b` closure). No physical validation yet. Baseline refreshed
+2026-12-29: module compiles on TRUST v1.9.9 + TrioCFD v1.9.9 (tag `v1.9.9`).
 
 ## 1. Scope and starting point
 

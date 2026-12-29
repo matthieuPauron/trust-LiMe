@@ -2,18 +2,19 @@
 
 # Plan — Induction turbulence (k-ε) for trust-LiMe
 
-Status (2026-10-25): **Prescribed and k-ε-derived effective magnetic
-diffusivity implemented; hydraulic k-ε handoff is exercised end-to-end.** The
-3D `VKSTurbulent` case now exercises two-way coupling with VEF `force_lorentz`.
-The independent magnetic k-ε fluctuation closure is implemented in source
-(`modele_turbulence_magnetique` + `Convection_Diffusion_{K,Epsilon}_Magnetic` +
-`Terme_Source_*_Magnetic`) and now has frozen PolyMAC_P0 manufactured-term
-verification plus a zero-production analytic-decay scan, a solved
-spatial-transport case, and a solved energy-transfer case with a
-molecular-only twin in `MagneticStandalone/MagneticTurbulence/`. The
-manufactured case uses closed no-flux boundaries because PolyMAC_MPFA does not
-implement periodicity. VEF, restart, calibration, and physical validation
-remain open.
+Status (2026-10-25, baseline refreshed 2026-12-29): **Prescribed and k-ε-derived
+effective magnetic diffusivity implemented; hydraulic k-ε handoff is exercised
+end-to-end.** The module compiles on TRUST v1.9.9 + TrioCFD v1.9.9 (tag
+`v1.9.9`). The 3D `VKSTurbulent` case now exercises two-way coupling with VEF
+`force_lorentz`. The independent magnetic k-ε fluctuation closure is
+implemented in source (`modele_turbulence_magnetique` +
+`Convection_Diffusion_{K,Epsilon}_Magnetic` + `Terme_Source_*_Magnetic`) and
+now has frozen PolyMAC_P0 manufactured-term verification plus a
+zero-production analytic-decay scan, a solved spatial-transport case, and a
+solved energy-transfer case with a molecular-only twin in
+`MagneticStandalone/MagneticTurbulence/`. The manufactured case uses closed
+no-flux boundaries because PolyMAC_MPFA does not implement periodicity. VEF,
+restart, calibration, and physical validation remain open.
 High-Rm/VKS dynamo behavior is not validated. See
 `docs/content/plans.md` for the cross-project roadmap.
 
