@@ -89,6 +89,9 @@ __CORRECTION__
             wall_bottom  paroi_isolante_magnetique
             wall_cyl     paroi_isolante_magnetique
         }
+        /* Uniform seed: net boundary flux is exactly zero on the closed insulating
+           domain (Gauss-compatible for corrON). The driven induction from the
+           spinning walls evolves the field during the smoke window. */
         initial_conditions { magnetic_field Champ_Uniforme 3 $bseed $bseed $bseed }
     }
 
@@ -102,8 +105,8 @@ Postraitement
                 sonde_P3 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 -0.109
                 sonde_P4 grav magnetic_field Periode 1e-2 Points 1 0. 0.0515 0.109
                 sonde_P5 grav magnetic_field Periode 1e-2 Points 1 -0.206 0. 0.
-                sonde_E  grav energie_magnetique Periode 1e-2 Points 1 0. 0.206 0.
-                sonde_divB grav divergence_magnetique Periode 1e-2 Points 1 0. 0.206 0.
+                sonde_E  grav energie_magnetique Periode 1e-2 Points 1 0. 0.1 0.
+                sonde_divB grav divergence_magnetique Periode 1e-2 Points 1 0. 0.1 0.
             }
             format lata champs binaire dt_post 0.1
             {

@@ -56,16 +56,24 @@ if [[ ! -f "$TEMPLATE" ]]; then
   exit 2
 fi
 
-# Source TRUST env.
-set +u
+# Source TRUST env (env_TRUST.sh may return non-zero under set -e).
+set +eu
 # shellcheck disable=SC1090
 source "$TRUST_ENV"
-set -u
+# Preserve caller-provided extra lib dirs (e.g. local compat shims).
+if [[ -n "${EXTRA_LD_LIBRARY_PATH:-}" ]]; then
+  export LD_LIBRARY_PATH="$EXTRA_LD_LIBRARY_PATH:${LD_LIBRARY_PATH:-}"
+fi
+# Ensure python libs needed by trust-lime exec are visible (v1.9.9 env).
+if [[ -d "$TRUST_ROOT/exec/python/lib" ]]; then
+  export LD_LIBRARY_PATH="$TRUST_ROOT/exec/python/lib:${LD_LIBRARY_PATH:-}"
+fi
+set -euo pipefail
 
 SUMMARY="$OUT_BASE/summary.csv"
 SUMMARY_COMPACT="$OUT_BASE/summary_compact.csv"
-echo "preset,case,couplage_fort,correction_divergence,dt,tmax,exit_code,picard_nonconverged_count,last_picard_change,last_picard_tol,divb_max,divb_last,energy_first,energy_last,energy_drift_rel,log" > "$SUMMARY"
-echo "preset,case,coup,corr,dt,rc,picard_nonconv,divb_max,energy_drift_rel" > "$SUMMARY_COMPACT"
+echo "preset,case,couplage_fort,correction_divergence,dt,tmax,exit_code,picard_nonconverged_count,last_picard_change,last_picard_tol,divb_max,divb_last,divb_samples,energy_first,energy_last,energy_drift_rel,energy_samples,log" > "$SUMMARY"
+echo "preset,case,coup,corr,dt,rc,picard_nonconv,divb_max,divb_last,divb_samples,energy_first,energy_last,energy_drift_rel,energy_samples" > "$SUMMARY_COMPACT"
 
 run_one() {
   local name="$1" coup="$2" corr="$3" dt="$4"
@@ -117,29 +125,42 @@ PY
   local picard_nonconverged
   picard_nonconverged=$(grep -c "Picard coupling NON-CONVERGED" "$log" || true)
   local last_change last_tol
-  last_change=$(grep "relative change =" "$log" | tail -1 | sed -n 's/.*relative change = \([^ ]*\).*/\1/p')
-  last_tol=$(grep "relative change =" "$log" | tail -1 | sed -n 's/.*tol=\([^ )]*\).*/\1/p')
+  last_change=$(grep "relative change =" "$log" | tail -1 | sed -n 's/.*relative change = \([^ ]*\).*/\1/p' || true)
+  last_tol=$(grep "relative change =" "$log" | tail -1 | sed -n 's/.*tol=\([^ )]*\).*/\1/p' || true)
   last_change="${last_change:-NA}"
   last_tol="${last_tol:-NA}"
 
-  local divb_max divb_last
-  divb_max=$(grep "post-correction divergence" "$log" | awk '{for(i=1;i<=NF;i++) if($i=="divergence") print $(i+1)}' | sort -g | tail -1)
-  divb_last=$(grep "post-correction divergence" "$log" | awk '{for(i=1;i<=NF;i++) if($i=="divergence") print $(i+1)}' | tail -1)
+  local divb_max divb_last divb_samples
+  divb_max=$(grep "post-correction divergence" "$log" | awk '{for(i=1;i<=NF;i++) if($i=="divergence") print $(i+1)}' | sort -g | tail -1 || true)
+  divb_last=$(grep "post-correction divergence" "$log" | awk '{for(i=1;i<=NF;i++) if($i=="divergence") print $(i+1)}' | tail -1 || true)
+  divb_samples="NA"
   if [[ -z "${divb_max:-}" ]]; then
     local sfile
-    sfile=$(ls "$cdir"/case_SONDE_DIVB.son "$cdir"/*SONDE_DIVB*.son 2>/dev/null | head -1 || true)
+    sfile=$(ls "$cdir"/case_SONDE_DIVB.son "$cdir"/*SONDE_DIVB*.son "$cdir"/*sonde_divB*.son 2>/dev/null | head -1 || true)
     if [[ -n "$sfile" ]]; then
-      divb_max=$(awk '!/^#/{print $2}' "$sfile" | sed 's/.*|//' | awk 'NF{v=$1+0; if(v<0)v=-v; if(v>m+0)m=v} END{print m+0}')
-      divb_last=$(awk '!/^#/{print $2}' "$sfile" | tail -1)
+      divb_samples=$(awk '!/^#/{n++} END{print n+0}' "$sfile")
+      divb_max=$(awk '!/^#/{v=$NF; gsub(/.*\|/,"",v); if(v!=""){v=v+0; if(v<0)v=-v; if(v>m+0)m=v}} END{if(m=="") print "NA"; else print m}' "$sfile")
+      divb_last=$(awk '!/^#/{v=$NF; gsub(/.*\|/,"",v); if(v!="") last=v} END{if(last=="") print "NA"; else print last}' "$sfile")
+    fi
+  else
+    # Log gave divergence values; also count sonde samples if present.
+    local sfile
+    sfile=$(ls "$cdir"/case_SONDE_DIVB.son "$cdir"/*SONDE_DIVB*.son "$cdir"/*sonde_divB*.son 2>/dev/null | head -1 || true)
+    if [[ -n "$sfile" ]]; then
+      divb_samples=$(awk '!/^#/{n++} END{print n+0}' "$sfile")
+      # Prefer the sonde last value as the nonzero-time probe evidence.
+      divb_last=$(awk '!/^#/{v=$NF; gsub(/.*\|/,"",v); if(v!="") last=v} END{if(last=="") print "NA"; else print last}' "$sfile")
     fi
   fi
   divb_max="${divb_max:-NA}"
   divb_last="${divb_last:-NA}"
 
-  local efirst elast edrift
+  local efirst elast edrift energy_samples
   local efile
-  efile=$(ls "$cdir"/case_SONDE_E.son "$cdir"/*SONDE_E*.son 2>/dev/null | head -1 || true)
+  efile=$(ls "$cdir"/case_SONDE_E.son "$cdir"/*SONDE_E*.son "$cdir"/*sonde_E*.son 2>/dev/null | head -1 || true)
+  energy_samples="NA"
   if [[ -n "$efile" ]]; then
+    energy_samples=$(awk '!/^#/{n++} END{print n+0}' "$efile")
     efirst=$(awk '!/^#/{v=$2; gsub(/.*\|/,"",v); print v; exit}' "$efile")
     elast=$(awk '!/^#/{v=$2; gsub(/.*\|/,"",v); last=v} END{print last}' "$efile")
     if [[ -n "$efirst" && -n "$elast" ]]; then
@@ -150,9 +171,9 @@ PY
   elast="${elast:-NA}"
   edrift="${edrift:-NA}"
 
-  echo "$PRESET,$name,$coup,$corr,$dt,$TMAX,$rc,$picard_nonconverged,$last_change,$last_tol,$divb_max,$divb_last,$efirst,$elast,$edrift,$log" >> "$SUMMARY"
-  echo "$PRESET,$name,$coup,$corr,$dt,$rc,$picard_nonconverged,$divb_max,$edrift" >> "$SUMMARY_COMPACT"
-  echo "  -> rc=$rc picard_nonconverged=$picard_nonconverged divb_max=$divb_max energy_drift=$edrift"
+  echo "$PRESET,$name,$coup,$corr,$dt,$TMAX,$rc,$picard_nonconverged,$last_change,$last_tol,$divb_max,$divb_last,$divb_samples,$efirst,$elast,$edrift,$energy_samples,$log" >> "$SUMMARY"
+  echo "$PRESET,$name,$coup,$corr,$dt,$rc,$picard_nonconverged,$divb_max,$divb_last,$divb_samples,$efirst,$elast,$edrift,$energy_samples" >> "$SUMMARY_COMPACT"
+  echo "  -> rc=$rc picard_nonconverged=$picard_nonconverged divb_max=$divb_max divb_last=$divb_last divb_samples=$divb_samples energy_last=$elast energy_drift=$edrift energy_samples=$energy_samples"
 }
 
 for dt in $DTS; do

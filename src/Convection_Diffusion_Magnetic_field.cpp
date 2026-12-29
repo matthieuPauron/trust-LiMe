@@ -1382,6 +1382,15 @@ void Convection_Diffusion_Magnetic_field::corriger_divergence(DoubleTab& b)
   std::vector<double> rhs(ne, 0.);
   Correction_Divergence_kernel::divergence_pass1(ne, ne_tot, nb_b, dim, nfe, vol_all2, fv_flat, ef_all2, fn_flat, nf, b_flat, rhs,
                                                  bc_trace_type_, bc_trace_value_);
+  // Remove the (volume-weighted) mean: a small discrete net-flux imbalance on
+  // coarse/curved closed meshes would otherwise make the Neumann Poisson system
+  // incompatible and the Krylov solve diverge.
+  double sum_rhs_v = 0., sum_v = 0.;
+  for (int e = 0; e < ne; e++) { sum_rhs_v += rhs[e] * vol_all2[e]; sum_v += vol_all2[e]; }
+  sum_rhs_v = Process::mp_sum(sum_rhs_v);
+  sum_v = Process::mp_sum(sum_v);
+  const double rhs_mean = (sum_v > 0.) ? sum_rhs_v / sum_v : 0.;
+  for (int e = 0; e < ne; e++) rhs[e] -= rhs_mean;
   // rhs(e) *= V_e? D already divides by V_e. Convert to a DoubleVect aligned with the matrix (rows = elements).
   DoubleVect secmem;
   MD_Vector_tools::creer_tableau_distribue(inconnue().valeurs().get_md_vector(), secmem);
