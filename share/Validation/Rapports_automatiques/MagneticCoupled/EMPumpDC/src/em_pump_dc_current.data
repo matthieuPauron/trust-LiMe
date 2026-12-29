@@ -1,0 +1,124 @@
+# 2D DC EM pump (current-driven electrodes via electrode_flux, imposed Bz).  #
+# Jy imposed directly (A/m2), Fx = Jy*Bz.  All-Neumann potential => gauge    #
+# cell pinned by solver.  Template params: $Jy $Bz $sigma $mu $tmax $bc_left $bc_right #
+dimension 2
+Pb_MHD pb
+Domaine dom
+
+Mailler dom
+{
+    Pave pave
+    {
+        Origine 0. 0.
+        Nombre_de_Noeuds 21 6
+        Longueurs 1.0 0.2
+    }
+    {
+        Bord gauche  X = 0.  0. <= Y <= 0.2
+        Bord droite  X = 1.  0. <= Y <= 0.2
+        Bord bas     Y = 0.  0. <= X <= 1.0
+        Bord haut    Y = 0.2 0. <= X <= 1.0
+    }
+}
+
+Polymac_p0 dis
+
+Schema_Euler_Implicite sch
+Read sch
+{
+    tinit 0.
+    tmax $tmax
+    dt_start dt_fixe 0.01
+    dt_max 0.05
+    solveur implicite { solveur petsc cli { } }
+}
+
+Associate pb dom
+Associate pb sch
+Discretize pb dis
+
+Read pb
+{
+    nb_composantes 2
+    fluide_incompressible
+    {
+        mu Champ_Uniforme 1 $mu
+        rho Champ_Uniforme 1 1.0
+        lambda Champ_Uniforme 1 1.0
+        Cp Champ_Uniforme 1 1.0
+        beta_th Champ_Uniforme 1 0.0
+    }
+
+    Navier_Stokes_standard
+    {
+        solveur_pression Petsc Cholesky { }
+        diffusion { }
+        convection { negligeable }
+        initial_conditions { vitesse Champ_Uniforme 2 0. 0. }
+        boundary_conditions
+        {
+            gauche $bc_left
+            droite $bc_right
+            bas    paroi_fixe
+            haut   paroi_fixe
+        }
+        sources { force_lorentz { } }
+    }
+
+    Convection_Diffusion_Magnetic_field
+    {
+        diffusivite_magnetique Champ_Uniforme 1 1.0
+        diffusion { }
+        convection { negligeable }
+        initial_conditions { magnetic_field Champ_Uniforme 2 0. 0. }
+        boundary_conditions
+        {
+            gauche paroi_isolante_magnetique
+            droite paroi_isolante_magnetique
+            bas    paroi_isolante_magnetique
+            haut   paroi_isolante_magnetique
+        }
+    }
+
+    Equation_potentiel_electrique
+    {
+        conductivite_electrique Champ_Uniforme 1 $sigma
+        champ_induit_impose 0. 0. $Bz
+        solveur_potentiel Petsc GCP { precond block_jacobi_ilu { level 0 } rtol 1.e-14 }
+        initial_conditions { potentiel_electrique Champ_Uniforme 1 0.0 }
+        boundary_conditions
+        {
+            gauche paroi_isolante_electrique
+            droite paroi_isolante_electrique
+            bas    electrode_flux Champ_Front_Uniforme 1 $Jn_bottom
+            haut   electrode_flux Champ_Front_Uniforme 1 $Jn_top
+        }
+    }
+
+    Postraitement
+    {
+        Sondes
+        {
+            sonde_vx_center grav vitesse Periode 1e-6 Points 1 0.5 0.1
+            sonde_p_left grav pression Periode 1e-6 Points 1 0.075 0.1
+            sonde_p_right grav pression Periode 1e-6 Points 1 0.925 0.1
+            sonde_phi_center grav potentiel_electrique Periode 1e-6 Points 1 0.5 0.1
+            sonde_phi_bottom grav potentiel_electrique Periode 1e-6 Points 1 0.5 0.02
+            sonde_phi_top grav potentiel_electrique Periode 1e-6 Points 1 0.5 0.18
+            sonde_jy_center grav courant_ohmique Periode 1e-6 Points 1 0.5 0.1
+        }
+        Format lata
+        Champs dt_post 10.0
+        {
+            potentiel_electrique elem
+            courant_ohmique elem
+            puissance_joule elem
+            vitesse elem
+            pression elem
+            force_lorentz elem
+        }
+    }
+}
+
+Solve pb
+End

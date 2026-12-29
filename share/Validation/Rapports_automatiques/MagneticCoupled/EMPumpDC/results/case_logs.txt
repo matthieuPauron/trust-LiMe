@@ -1,0 +1,273 @@
+=== dc_U0.5_B1_deadhead (4679 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.039307e+00
+Backup of the field magnetic_field performed on time : 1.039307e+00
+Backup of the field potentiel_electrique performed on time : 1.039307e+00
+[IO] 0.000137592 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-72976 bytes)
+--------------------------------------------
+clock: Total execution: 0.152576 s
+Stopping processes.
+
+=== dc_U0.5_B1_open (13437 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.019068e+00
+Backup of the field magnetic_field performed on time : 1.019068e+00
+Backup of the field potentiel_electrique performed on time : 1.019068e+00
+[IO] 0.000140908 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73232 bytes)
+--------------------------------------------
+clock: Total execution: 0.414791 s
+Stopping processes.
+
+=== dc_U1_B0.5_deadhead (4679 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.039307e+00
+Backup of the field magnetic_field performed on time : 1.039307e+00
+Backup of the field potentiel_electrique performed on time : 1.039307e+00
+[IO] 0.000122432 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+60 MBytes of RAM taken by the calculation (max on a rank: 60 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-72976 bytes)
+--------------------------------------------
+clock: Total execution: 0.215995 s
+Stopping processes.
+
+=== dc_U1_B0.5_open (13437 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.019068e+00
+Backup of the field magnetic_field performed on time : 1.019068e+00
+Backup of the field potentiel_electrique performed on time : 1.019068e+00
+[IO] 9.8728e-05 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73232 bytes)
+--------------------------------------------
+clock: Total execution: 0.401922 s
+Stopping processes.
+
+=== dc_U1_B1_deadhead (4679 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.039307e+00
+Backup of the field magnetic_field performed on time : 1.039307e+00
+Backup of the field potentiel_electrique performed on time : 1.039307e+00
+[IO] 0.000111081 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73120 bytes)
+--------------------------------------------
+clock: Total execution: 0.155167 s
+Stopping processes.
+
+=== dc_U1_B1_open (13437 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.019068e+00
+Backup of the field magnetic_field performed on time : 1.019068e+00
+Backup of the field potentiel_electrique performed on time : 1.019068e+00
+[IO] 0.000141789 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73728 bytes)
+--------------------------------------------
+clock: Total execution: 0.410106 s
+Stopping processes.
+
+=== dc_U1_B2_deadhead (4679 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.039307e+00
+Backup of the field magnetic_field performed on time : 1.039307e+00
+Backup of the field potentiel_electrique performed on time : 1.039307e+00
+[IO] 0.000107063 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+60 MBytes of RAM taken by the calculation (max on a rank: 60 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73120 bytes)
+--------------------------------------------
+clock: Total execution: 0.150124 s
+Stopping processes.
+
+=== dc_U1_B2_open (13437 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.019068e+00
+Backup of the field magnetic_field performed on time : 1.019068e+00
+Backup of the field potentiel_electrique performed on time : 1.019068e+00
+[IO] 9.7645e-05 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+60 MBytes of RAM taken by the calculation (max on a rank: 60 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73728 bytes)
+--------------------------------------------
+clock: Total execution: 0.397531 s
+Stopping processes.
+
+=== dc_U2_B1_deadhead (4679 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.039307e+00
+Backup of the field magnetic_field performed on time : 1.039307e+00
+Backup of the field potentiel_electrique performed on time : 1.039307e+00
+[IO] 0.000112103 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+60 MBytes of RAM taken by the calculation (max on a rank: 60 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73120 bytes)
+--------------------------------------------
+clock: Total execution: 0.148648 s
+Stopping processes.
+
+=== dc_U2_B1_open (13437 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.019068e+00
+Backup of the field magnetic_field performed on time : 1.019068e+00
+Backup of the field potentiel_electrique performed on time : 1.019068e+00
+[IO] 0.000158 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-73728 bytes)
+--------------------------------------------
+clock: Total execution: 0.437442 s
+Stopping processes.
+
+=== dc_current_driven_deadhead (4349 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.033823e+00
+Backup of the field magnetic_field performed on time : 1.033823e+00
+Backup of the field potentiel_electrique performed on time : 1.033823e+00
+[IO] 0.00010531 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-82256 bytes)
+--------------------------------------------
+clock: Total execution: 0.141563 s
+Stopping processes.
+
+=== dc_current_driven_deadhead_ny11 (7963 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.031500e+00
+Backup of the field magnetic_field performed on time : 1.031500e+00
+Backup of the field potentiel_electrique performed on time : 1.031500e+00
+[IO] 0.00011581 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+60 MBytes of RAM taken by the calculation (max on a rank: 60 MB).
+[RAM] Allocated heap on master rank: 3 Mbytes (-81584 bytes)
+--------------------------------------------
+clock: Total execution: 0.365004 s
+Stopping processes.
+
+=== dc_current_driven_open (14065 lines) ===
+Journal logging started
+JDD interpreted: 
+
+
+...
+Backup of the field pression performed on time : 1.016404e+00
+Backup of the field magnetic_field performed on time : 1.016404e+00
+Backup of the field potentiel_electrique performed on time : 1.016404e+00
+[IO] 0.000117062 s to write save file.
+As saving .xyz file disabled since 1.9.7, add into your datafile "EcritureLectureSpecial 1" to enable it again if wanted.
+=====================================================
+End of solving of the problem pb (Resoudre)
+=====================================================
+MAIN: End of data file
+59 MBytes of RAM taken by the calculation (max on a rank: 59 MB).
+[RAM] Allocated heap on master rank: 2 Mbytes (-82272 bytes)
+--------------------------------------------
+clock: Total execution: 0.428965 s
+Stopping processes.
+
